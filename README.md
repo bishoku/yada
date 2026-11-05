@@ -11,6 +11,8 @@ https://github.com/user-attachments/assets/000e39c0-94d1-4335-8005-461be3a49aea
   [![Vite](https://img.shields.io/badge/vite-%23646CFF.svg?style=flat&logo=vite&logoColor=white)](https://vitejs.dev/)
   [![Tauri](https://img.shields.io/badge/tauri-%2324C8DB.svg?style=flat&logo=tauri&logoColor=white)](https://tauri.app/)
 
+  <a href="https://www.producthunt.com/products/yada-3/reviews/new?utm_source=badge-product_review&utm_medium=badge&utm_source=badge-yada&#0045;3" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/product_review.svg?product_id=1367415&theme=light" alt="YADA - Draw&#0032;the&#0032;system&#0044;&#0032;Explain&#0032;the&#0032;flow&#0046; | Product Hunt" style="width: 250px; height: 54px;" width="250" height="54" /></a>
+
   ### [Try the Live Web Demo](https://bishoku.github.io/yada) | [Explore Live Architectural Patterns Showcase](https://bishoku.github.io/yada/diagram.html)
 </div>
 
@@ -27,6 +29,7 @@ Unlike static diagramming tools, YADA allows you to define sequence steps on you
 ![test_flow.gif](assets/test.gif)
 
 </div>
+
 
 > 🔗 **Interactive Showcase**: Check out our live pattern showcase at [https://bishoku.github.io/yada/diagram.html](https://bishoku.github.io/yada/diagram.html) featuring live simulations for **SAGA Orchestration**, **CQRS & Event Sourcing**, **Microservice Rate Limiting**, **Sharded Caching**, and **Multi-Region DB Replication**.
 
