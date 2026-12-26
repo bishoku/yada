@@ -123,6 +123,9 @@ class StorageManager implements IStorageDriver {
 
   // --- Delegated IStorageDriver Methods ---
   create_workspace(name: string, description: string): Promise<string> {
+    if (isTauri() && (!name.trim() || /[\\/\0:]/.test(name) || ['.', '..'].includes(name.trim()))) {
+      return Promise.reject(new Error('Invalid workspace name'));
+    }
     return this.activeDriver.create_workspace(name, description);
   }
 

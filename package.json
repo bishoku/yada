@@ -20,6 +20,7 @@
     "preview:startup-profile": "vite preview --outDir dist-startup-profile --host 127.0.0.1 --port 1434 --strictPort"
   },
   "dependencies": {
+    "@mermaid-js/parser": "0.6.3",
     "@excalidraw/excalidraw": "^0.18.1",
     "@fabianlars/tauri-plugin-oauth": "^2.1.0",
     "@forge/bridge": "^6.1.1",

@@ -20,29 +20,41 @@ export function generateMermaidSequence(logical: LogicalDiagram, visual: VisualD
   const lines = ['sequenceDiagram'];
   const safe = (text: string) => encodeMermaidText(text).replace(/\bend\b/gi, word => `#${word.charCodeAt(0)};${word.slice(1)}`);
   const metadata = logical.sequenceDiagram?.version === 1 ? logical.sequenceDiagram : undefined;
+  for (const frame of metadata?.frames ?? []) nodes.set(frame.id, frame);
   if (metadata?.title) lines.push(`    title ${safe(metadata.title)}`);
   if (metadata?.autonumber) {
     const { start, increment } = metadata.autonumber;
     lines.push(`    autonumber${start !== undefined ? ` ${start}${increment !== undefined ? ` ${increment}` : ''}` : ''}`);
   }
   const declared = new Set<string>();
+  const created = new Set<string>();
+  const scan = (events: MermaidEvent[]) => {
+    for(const e of events){
+      if(e.type==='lifecycle' && e.create)created.add(e.participantId);
+      if(e.type==='fragment')for(const branch of e.branches)scan(branch.events);
+    }
+  };
+  if(metadata)scan(metadata.events);
+  for(const step of metadata?.omitted ?? [])steps.set(step.id,step);
   const declaration = (node: typeof participants[number], indent = '    ') => {
     declared.add(node.id);
     const actor = node.properties?.mermaidActor ?? node.type === 'client';
-    lines.push(`${indent}${actor ? 'actor' : 'participant'} ${aliases.get(node.id)} as ${safe(node.name)}`);
+    const type=node.properties?.mermaidType;
+    const config=typeof type==='string' && /^[a-z]+$/.test(type) ? '@'+JSON.stringify({type}) : '';
+    lines.push(`${indent}${actor ? 'actor' : 'participant'} ${aliases.get(node.id)}${config} as ${safe(node.name)}`);
   };
   for (const participant of participants) {
-    if (declared.has(participant.id)) continue;
+    if (created.has(participant.id) || declared.has(participant.id)) continue;
     const section = participant.parentId ? nodes.get(participant.parentId) : undefined;
     if (section?.type === 'section' && !section.properties?.fragmentType) {
       const rawColor = String(section.properties?.boxColor ?? 'transparent');
       const color = /^(transparent|[a-z]+|(?:rgb|rgba|hsl|hsla)\([\d\s.,%]+\))$/i.test(rawColor) ? rawColor : 'transparent';
       lines.push(`    box ${color} ${safe(section.name)}`);
-      for (const member of participants.filter(node => node.parentId === section.id)) declaration(member, '        ');
+      for (const member of participants.filter(node => node.parentId === section.id && !created.has(node.id))) declaration(member, '        ');
       lines.push('    end');
     } else declaration(participant);
   }
-  const emitted = new Set<string>();
+  const emitted = new Set<string>(metadata?.repeats);
   const emitMessage = (id: string, indent: string, isReturn = false) => {
     const step = steps.get(id), edge = step ? edges.get(step.edgeId) : undefined;
     if (!step || !edge || !aliases.has(edge.sourceId) || !aliases.has(edge.targetId)) { warnings.add('missingReference'); return; }
@@ -62,6 +74,11 @@ export function generateMermaidSequence(logical: LogicalDiagram, visual: VisualD
         emitMessage(event.sequenceId, indent);
         // An imported step can subsequently be edited into a round trip.
         if (steps.get(event.sequenceId)?.isRoundTrip) emitMessage(event.sequenceId, indent, true);
+      } else if (event.type === 'lifecycle') {
+        const node=nodes.get(event.participantId);
+        if(!node)warnings.add('missingReference');
+        else if(event.create)declaration(node,indent+'create ');
+        else lines.push(indent+'destroy '+aliases.get(node.id));
       } else if (event.type === 'activation') {
         const alias = aliases.get(event.participantId);
         if (alias) lines.push(`${indent}${event.active ? 'activate' : 'deactivate'} ${alias}`);

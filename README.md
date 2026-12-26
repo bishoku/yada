@@ -16,7 +16,7 @@ Open [YADA](https://bishoku.github.io/yada/), select **API request** in the live
 
 The checkout above uses **Command Query Responsibility Segregation (CQRS)**. In this design, the command handler saves the order in one database. A background worker updates a second database that serves order history. Between those two writes, the shopper can refresh the page and still see the old list.
 
-1. Select **CQRS checkout** and choose **Try an example** to edit a copy. Alternatively, [download checkout.dproj](https://github.com/bishoku/yada/raw/refs/heads/main/assets/checkout/checkout.dproj) and choose **Import → Import workspace (.dproj)** on the home screen, then open **Untitled diagram**.
+1. Select **CQRS checkout** and choose **Try an example** to edit a copy. Alternatively, [download checkout.dproj](https://github.com/bishoku/yada/raw/refs/heads/main/assets/checkout/checkout.dproj) and choose **Import → File → Browse files** on the home screen, then open **Untitled diagram**.
 2. Press **Play** and pause around **5.4 seconds**. The order has been saved, and the event is on its way to the projector.
 3. Resume playback. Watch the projector update the read model before the shopper asks for their history.
 4. Open **Timing**, select **Deliver event**, and use **Edit** to increase its delay. Replay the flow to see how long the two stores disagree.
@@ -30,7 +30,7 @@ The timings are part of the example. YADA simulates the messages you define with
 - **Sketch the architecture.** Drag clients, services, queues and databases onto the canvas. Choose Detail, Card or Icon, apply a style to a selection, or build reusable SVG components in Component Studio.
 - **Define the interaction.** Drag between ports, label each connection and assign a step. Model parallel calls, asynchronous delivery, internal processing and round trips.
 - **Adjust the timing.** Drag a bar to change its delay or resize it to change its duration. Scrub through the timeline, step between messages or slow down playback during a review.
-- **Start from existing work.** Import a [Mermaid sequence diagram](docs/editor.md#mermaid-sequence-import-and-export) or an OpenTelemetry JSON trace exported from Grafana Tempo.
+- **Start from existing work.** Turn [Mermaid diagrams or OpenTelemetry traces](docs/editor.md#import-an-existing-diagram-or-trace) into editable flows. Choose a branch, build a route through a service map, or replay parallel calls at their recorded times.
 - **Work together.** Invite teammates to a live collaboration session, or organize diagrams in workspaces stored in [the browser or a local folder](docs/editor.md#local-folders-in-the-browser).
 
 ### Switch views without redrawing

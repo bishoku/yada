@@ -1,3 +1,4 @@
+import { appendDiagram, readIndex, openIndex } from '../../services/storage/diagramIndex';
 import { applyTheme, isAppTheme } from '../../utils/themeUtils';
 import { FolderError } from '../../services/storage/folderAccess';
 import { workspaceCopy } from '../../i18n/workspaceCopy';
@@ -424,20 +425,7 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
       const resJson = await StorageService.load_workspace(path);
       const ws: WorkspaceMeta = JSON.parse(resJson);
 
-      let diagrams: import('../../types').DiagramMeta[] = [];
-      try {
-        const indexStr = await StorageService.read_text_file(`${path}/diagrams/index.json`);
-        diagrams = JSON.parse(indexStr).diagrams || [];
-      } catch (e) {
-        // Only a missing index signals a legacy folder. Never replace an
-        // existing index on a timeout, permission failure or invalid JSON.
-        if (StorageService.getLocalFolder() && !(e instanceof DOMException && e.name === 'NotFoundError')) throw e;
-        // Fallback for old workspaces
-        diagrams = [{ id: 'default', name: 'Default Diagram', updatedAt: ws.createdAt || new Date().toISOString() }];
-        try {
-           await StorageService.save_text_file(`${path}/diagrams/index.json`, JSON.stringify({ diagrams }));
-        } catch (_) {}
-      }
+      const diagrams = await openIndex(path, workspaceCopy[get().language].newDiagram, ws.createdAt);
 
       set({
         currentWorkspace: ws,
@@ -787,26 +775,14 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
         throw new Error('No target workspace specified');
       }
 
-      // 2. Determine diagram ID and save diagram files
-      const diagramId = isNew ? 'default' : `diag_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-      const logicalJson = JSON.stringify(state.logicalData);
-      const visualJson = JSON.stringify(state.visualData);
-      await StorageService.save_diagram(targetPath, diagramId, logicalJson, visualJson);
-
-      // 3. Read and update diagrams index.json in target workspace
-      let existingDiagrams: import('../../types').DiagramMeta[] = [];
-      try {
-        const indexStr = await StorageService.read_text_file(`${targetPath}/diagrams/index.json`);
-        existingDiagrams = JSON.parse(indexStr).diagrams || [];
-      } catch (e) {
-        if (!isNew) {
-          existingDiagrams = [{ id: 'default', name: 'Default Diagram', updatedAt: ws.createdAt || new Date().toISOString() }];
-        }
+      const logical = JSON.stringify(state.logicalData);
+      const visual = JSON.stringify(state.visualData);
+      const diagramId = isNew ? 'default' : await appendDiagram(targetPath, diagName, logical, visual);
+      if (isNew) {
+        await StorageService.save_diagram(targetPath, diagramId, logical, visual);
+        const entry = { id: diagramId, name: diagName, updatedAt: new Date().toISOString() };
+        await StorageService.save_text_file(targetPath + '/diagrams/index.json', JSON.stringify({ diagrams: [entry] }));
       }
-
-      const newDiagMeta = { id: diagramId, name: diagName, updatedAt: new Date().toISOString() };
-      const updatedDiagrams = [...existingDiagrams.filter(d => d.id !== diagramId), newDiagMeta];
-      await StorageService.save_text_file(`${targetPath}/diagrams/index.json`, JSON.stringify({ diagrams: updatedDiagrams }));
 
       // 4. Load target workspace & switch active diagram
       await get().loadWorkspace(targetPath);
@@ -882,44 +858,9 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
     const sourceDiagMeta = state.diagrams.find(d => d.id === diagramId);
     const baseName = newName || sourceDiagMeta?.name || "Copied Diagram";
 
-    let targetDiagrams: import('../../types').DiagramMeta[] = [];
-    try {
-      const targetIndexStr = await StorageService.read_text_file(`${targetWorkspacePath}/diagrams/index.json`);
-      targetDiagrams = JSON.parse(targetIndexStr).diagrams || [];
-    } catch (e) {
-      // Fallback
-    }
-
-    let finalName = baseName;
-    let counter = 1;
-    const existingNames = new Set(targetDiagrams.map(d => d.name));
-    while (existingNames.has(finalName)) {
-      finalName = `${baseName} (copy ${counter})`;
-      counter++;
-    }
-
-    const newId = `diagram_${Date.now()}`;
-    const newDiagramMeta: import('../../types').DiagramMeta = {
-      id: newId,
-      name: finalName,
-      updatedAt: new Date().toISOString()
-    };
-
-    await StorageService.save_diagram(
-      targetWorkspacePath,
-      newId,
-      JSON.stringify(logicalData),
-      JSON.stringify(visualData)
-    );
-
-    targetDiagrams.push(newDiagramMeta);
-    await StorageService.save_text_file(
-      `${targetWorkspacePath}/diagrams/index.json`,
-      JSON.stringify({ diagrams: targetDiagrams })
-    );
-
+    const newId = await appendDiagram(targetWorkspacePath, baseName, JSON.stringify(logicalData), JSON.stringify(visualData));
     if (state.currentWorkspace.path === targetWorkspacePath) {
-      set({ diagrams: targetDiagrams });
+      set({ diagrams: await readIndex(targetWorkspacePath) });
     }
     return newId;
   },
@@ -952,39 +893,7 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
     const logicalJson = JSON.stringify(state.logicalData);
     const visualJson = JSON.stringify(state.visualData);
 
-    let targetDiagrams: import('../../types').DiagramMeta[] = [];
-    try {
-      const targetIndexStr = await StorageService.read_text_file(`${targetWorkspacePath}/diagrams/index.json`);
-      targetDiagrams = JSON.parse(targetIndexStr).diagrams || [];
-    } catch (e) {
-      // Fallback
-    }
-
-    const baseName = diagramName || "Imported Diagram";
-    let finalName = baseName;
-    let counter = 1;
-    const existingNames = new Set(targetDiagrams.map(d => d.name));
-    while (existingNames.has(finalName)) {
-      finalName = `${baseName} (copy ${counter})`;
-      counter++;
-    }
-
-    const newId = `diagram_${Date.now()}`;
-    const newDiagramMeta: import('../../types').DiagramMeta = {
-      id: newId,
-      name: finalName,
-      updatedAt: new Date().toISOString()
-    };
-
-    await StorageService.save_diagram(targetWorkspacePath, newId, logicalJson, visualJson);
-
-    targetDiagrams.push(newDiagramMeta);
-    await StorageService.save_text_file(
-      `${targetWorkspacePath}/diagrams/index.json`,
-      JSON.stringify({ diagrams: targetDiagrams })
-    );
-
-    return newId;
+    return appendDiagram(targetWorkspacePath, diagramName || 'Imported Diagram', logicalJson, visualJson);
   },
 
   importPreviewToNewWorkspace: async (workspaceName: string, diagramName: string) => {

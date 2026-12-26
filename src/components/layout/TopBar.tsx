@@ -213,7 +213,10 @@ export const TopBar: React.FC<{ compact?: boolean; compactPanel?: CompactPanel |
       const defaultName = `${currentWorkspace?.name || 'diagram'}.gif`;
       const schedules = useAppStore.getState().schedules as Record<string, { start: number, end: number }>;
       const schedValues = Object.values(schedules);
-      const maxDuration = schedValues.length > 0 ? Math.max(...schedValues.map(s => s.end)) + 500 : 2000;
+      const state = useAppStore.getState();
+      const maxDuration = state.logicalData.sequences.some(seq=>state.visualData.timelines[seq.id]?.measured)
+        ? canvasCaptureDuration(state.logicalData,state.visualData,schedules)
+        : schedValues.length > 0 ? Math.max(...schedValues.map(s => s.end)) + 500 : 2000;
 
       await (await import('../../utils/exportMedia')).exportToGif(
         '.react-flow', maxDuration, defaultName, language,

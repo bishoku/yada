@@ -145,7 +145,7 @@ function useParticipantActivity(intervals: ParticipantInterval[]) {
 export const SeqParticipantNode = memo(function SeqParticipantNode({
   data,
 }: NodeProps) {
-  const { name, nodeType, lifelineHeight, messageSlots, activityIntervals } =
+  const { name, nodeType, lifelineHeight, messageSlots, activityIntervals, marks } =
     data as unknown as SeqParticipantData;
 
   const { minSlot, maxSlot, isActive } = useParticipantActivity(activityIntervals);
@@ -285,6 +285,14 @@ export const SeqParticipantNode = memo(function SeqParticipantNode({
           transition: 'border-color 0.25s ease',
         }}
       />
+
+      {marks?.map((mark,i)=><div key={i} style={{
+        position:'absolute', left:'50%', transform:'translateX(-50%)', zIndex:2, pointerEvents:'none',
+        top:HEADER_HEIGHT+(mark.slot+.3)*MESSAGE_ROW_HEIGHT,
+        ...(mark.kind==='activation'?{ width:10,height:Math.max(.4,(mark.end??mark.slot)-mark.slot+.4)*MESSAGE_ROW_HEIGHT,
+          background:theme.activityFill,border:'1px solid '+theme.activityBorder,borderRadius:2 }
+          : {fontSize:20, fontWeight:700, color:mark.kind==='create'?'#059669':'#dc2626'})
+      }}>{mark.kind==='create'?'⊕':mark.kind==='destroy'?'×':null}</div>)}
 
       {/* ── Activity box overlay ── */}
       {activityBox}

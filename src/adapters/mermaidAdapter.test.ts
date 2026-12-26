@@ -98,9 +98,9 @@ describe('Mermaid import semantics', () => {
   it('reports unsupported statements with original line numbers instead of inventing participants', async () => {
     const result = await mermaidAdapter.parse('sequenceDiagram\n%% comment\ncreate participant B\nA->>B: Hello\nlink A: Homepage @ https://example.com');
     expect(result.diagnostics).toEqual([
-      { code: 'unsupportedStatement', line: 3, source: 'create participant B' },
       { code: 'unsupportedStatement', line: 5, source: 'link A: Homepage @ https://example.com' },
     ]);
+    expect(result.logicalData.sequenceDiagram?.events[0]).toMatchObject({ type: 'lifecycle', create: true });
     expect(result.logicalData.nodes.filter(node => node.type !== 'section')).toHaveLength(2);
   });
 

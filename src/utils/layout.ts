@@ -8,7 +8,7 @@ import { Node, Edge } from '@xyflow/react';
 export const getLayoutedElements = (
   nodes: Node[],
   edges: Edge[],
-  direction: 'TB' | 'LR' = 'TB'
+  direction: 'TB' | 'LR' | 'RL' | 'BT' = 'TB'
 ): Node[] => {
   const dagreGraph = new dagre.graphlib.Graph();
   dagreGraph.setDefaultEdgeLabel(() => ({}));

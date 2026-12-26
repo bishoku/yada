@@ -151,7 +151,7 @@ export function calculateSchedules(logicalData: LogicalDiagram, timelines: Recor
 
   sortedSeqs.forEach(seq => {
     const src = seqNodes[seq.id].src;
-    const parentId = src ? activeRTTargets[src] : undefined;
+    const parentId = src && !timelines[seq.id]?.absoluteDelay ? activeRTTargets[src] : undefined;
 
     if (parentId) {
       nested[seq.id] = true;
@@ -159,7 +159,7 @@ export function calculateSchedules(logicalData: LogicalDiagram, timelines: Recor
       childrenOf[parentId].push(seq);
     }
 
-    if (seq.isRoundTrip) {
+    if (seq.isRoundTrip && !timelines[seq.id]?.absoluteDelay) {
       const tgt = seqNodes[seq.id].tgt;
       if (tgt) activeRTTargets[tgt] = seq.id;
     }
@@ -259,7 +259,7 @@ export function calculateSchedules(logicalData: LogicalDiagram, timelines: Recor
 
       const sourceChainEnd = nodeEndTime[src];
       const baseStart = sourceChainEnd !== undefined ? sourceChainEnd : globalFloor;
-      const startTime = baseStart + delay;
+      const startTime = tConf.absoluteDelay ? delay : baseStart + delay;
 
       const totalEnd = processStep(seq, startTime);
 
@@ -815,10 +815,12 @@ export function renderDiagramFrame(ctx: CanvasRenderingContext2D, options: Canva
     
     // Badge
     const edgeSeqs = (getCanvasGeometry(logicalData, visualData).stepsByEdge.get(edge.id) ?? []);
-    if (edgeSeqs.length > 0) {
+    if (edgeSeqs.length > 0 || (edge.properties?.topology && edge.description)) {
       const midPt = getBezierPoint(0.5, coords.sX, coords.sY, coords.c1x, coords.c1y, coords.c2x, coords.c2y, coords.tX, coords.tY);
       const stepNums = edgeSeqs.map(s => s.stepNumber).sort((a, b) => a - b).filter((value, index, self) => self.indexOf(value) === index);
-      const stepText = stepNums.length > 0 ? stepNums.join(',') + (edge.protocol ? ` - [${edge.protocol}]` : '') : '';
+      const stepText = edge.properties?.topology
+        ? [stepNums.join(','), edge.description].filter(Boolean).join(' · ')
+        : stepNums.length > 0 ? stepNums.join(',') + (edge.protocol ? ` - [${edge.protocol}]` : '') : '';
       
       ctx.save();
       ctx.font = 'bold 9px monospace';

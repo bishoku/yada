@@ -365,29 +365,24 @@ fn load_diagram(path: String, diagram_id: String) -> Result<String, String> {
     let mut logical_file = diagrams_dir.join(format!("{}_logical.json", diagram_id));
     let mut visual_file = diagrams_dir.join(format!("{}_visual.json", diagram_id));
 
-    // Backward compatibility: if the specific diagram files don't exist, check root
-    if !logical_file.exists() && ws_path.join("logical.json").exists() {
+    // Only the default diagram can be stored in the legacy root files.
+    if diagram_id == "default" && !logical_file.try_exists().map_err(|e| e.to_string())? {
         logical_file = ws_path.join("logical.json");
         visual_file = ws_path.join("visual.json");
     }
 
-    let logical_content = if logical_file.exists() {
-        fs::read_to_string(&logical_file)
-            .map_err(|e| format!("Failed to read logical.json: {}", e))?
-    } else {
-        r#"{"nodes":[],"edges":[]}"#.to_string()
+    let logical = fs::read_to_string(&logical_file)
+        .map_err(|e| format!("Failed to read logical diagram: {}", e))?;
+    let visual = match fs::read_to_string(&visual_file) {
+        Ok(value) => value,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            r#"{"canvas":{"zoom":1,"pan":{"x":0,"y":0}},"layoutNodes":{}}"#.to_string()
+        }
+        Err(e) => return Err(format!("Failed to read visual diagram: {}", e)),
     };
-
-    let visual_content = if visual_file.exists() {
-        fs::read_to_string(&visual_file)
-            .map_err(|e| format!("Failed to read visual.json: {}", e))?
-    } else {
-        r#"{"canvas":{"zoom":1,"pan":{"x":0,"y":0}},"layoutNodes":{}}"#.to_string()
-    };
-
     let combined = serde_json::json!({
-        "logical": serde_json::from_str::<serde_json::Value>(&logical_content).unwrap_or(serde_json::json!({"nodes":[],"edges":[]})),
-        "visual": serde_json::from_str::<serde_json::Value>(&visual_content).unwrap_or(serde_json::json!({"canvas":{"zoom":1,"pan":{"x":0,"y":0}},"layoutNodes":{}}))
+        "logical": serde_json::from_str::<serde_json::Value>(&logical).map_err(|e| e.to_string())?,
+        "visual": serde_json::from_str::<serde_json::Value>(&visual).map_err(|e| e.to_string())?
     });
 
     Ok(combined.to_string())
@@ -441,13 +436,10 @@ fn save_text_file(path: String, content: String) -> Result<(), String> {
 
 #[tauri::command]
 fn read_text_file(path: String) -> Result<String, String> {
-    let file_path = Path::new(&path);
-    if !file_path.exists() {
-        return Err("File not found".to_string());
-    }
-    let content =
-        fs::read_to_string(file_path).map_err(|e| format!("Failed to read file: {}", e))?;
-    Ok(content)
+    fs::read_to_string(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => "File not found".to_string(),
+        _ => format!("Failed to read file: {}", e),
+    })
 }
 
 #[tauri::command]
@@ -550,4 +542,33 @@ pub fn run() {
         .run(tauri::generate_context!())
 
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod diagram_tests {
+    use super::*;
+
+    #[test]
+    fn legacy_files_only_supply_the_default_diagram() {
+        let dir = std::env::temp_dir().join(format!("yada-{}", Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        let load = |id: &str| load_diagram(dir.to_string_lossy().into_owned(), id.to_string());
+        fs::write(dir.join("logical.json"), r#"{"nodes":[],"edges":[]}"#).unwrap();
+        assert!(load("default").is_ok());
+        assert!(load("other").is_err());
+        fs::write(dir.join("visual.json"), "{").unwrap();
+        assert!(load("default").is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_broken_indexed_diagram_cannot_fall_back_to_legacy_data() {
+        let dir = std::env::temp_dir().join(format!("yada-{}", Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        fs::create_dir(dir.join("diagrams")).unwrap();
+        fs::write(dir.join("logical.json"), r#"{"nodes":[],"edges":[]}"#).unwrap();
+        fs::write(dir.join("diagrams/default_logical.json"), "{").unwrap();
+        assert!(load_diagram(dir.to_string_lossy().into_owned(), "default".into()).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
 }

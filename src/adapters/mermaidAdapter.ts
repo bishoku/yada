@@ -1,3 +1,5 @@
+import { compileScenario } from './scenario';
+import type { ImportFilter } from './types';
 import { mermaidMetadata } from './metadata';
 import type { DiagramAdapter, DiagramImportResult, ImportDiagnostic } from './types';
 import type { LogicalDiagram, LogicalNode, StickyNote } from '../types';
@@ -33,8 +35,8 @@ const identifier = /^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u;
 const messagePattern = /^([\p{L}\p{N}_][\p{L}\p{N}_.-]*?)\s*(<<-->>|<<->>|-->>|->>|-->|->|--x|-x|--\)|-\))\s*([+-])?\s*([\p{L}\p{N}_][\p{L}\p{N}_.-]*)\s*:\s*(.*)$/u;
 const fragmentPattern = /^(alt|opt|loop|par|critical|break|rect)(?:\s+(.*))?$/i;
 
-export function parseMermaidSequence(rawInput: string): DiagramImportResult {
-  const logical: LogicalDiagram = { schemaVersion: 2, nodes: [], edges: [], sequences: [], sequenceDiagram: { version: 1, events: [] } };
+export function parseMermaidSequence(rawInput: string, options: ImportFilter = {}): DiagramImportResult {
+  const logical: LogicalDiagram = { schemaVersion: 2, nodes: [], edges: [], sequences: [], sequenceDiagram: { version: 1, showLifelineMarks:true, events: [] } };
   const metadata = logical.sequenceDiagram!;
   const participants = new Map<string, LogicalNode>();
   const diagnostics: ImportDiagnostic[] = [];
@@ -77,12 +79,24 @@ export function parseMermaidSequence(rawInput: string): DiagramImportResult {
       metadata.autonumber = autonumber[1] ? { start: Number(autonumber[1]), ...(autonumber[2] ? { increment: Number(autonumber[2]) } : {}) } : {};
       continue;
     }
-    const participant = text.match(/^(participant|actor)\s+(\S+)(?:\s+as\s+(.+))?$/i);
+    const destroy = text.match(/^destroy\s+(\S+)$/i);
+    if (destroy) {
+      events().push({type:'lifecycle',participantId:ensureParticipant(destroy[1],line).id,create:false});
+      continue;
+    }
+    const participant = text.match(/^(create\s+)?(participant|actor)\s+([^\s@]+)(?:@\s*(\{.*\}))?(?:\s+as\s+(.+))?$/i);
     if (participant) {
-      const node = ensureParticipant(participant[2], line);
-      node.type = participant[1].toLowerCase() === 'actor' ? 'client' : 'service';
-      node.properties!.mermaidActor = participant[1].toLowerCase() === 'actor';
-      node.name = decodeMermaidText((participant[3] ?? participant[2]).replace(/^"(.*)"$/, '$1'));
+      const [,create,role,key,json,alias]=participant;
+      const node = ensureParticipant(key, line);
+      const config = json ? JSON.parse(json) : {};
+      const types: Record<string,string> = { database:'database',queue:'queue',boundary:'gateway',control:'service',entity:'service',collections:'storage',actor:'client',participant:'service' };
+      const kind = String(config.type || role).toLowerCase();
+      node.type = Object.hasOwn(types,kind) ? types[kind] : 'service';
+      node.properties!.mermaidActor = role.toLowerCase()==='actor';
+      if(json && Object.hasOwn(types,kind))node.properties!.mermaidType=kind;
+      if(json && !Object.hasOwn(types,kind))diagnostics.push({code:'unsupportedStatement',line,source:text});
+      node.name = decodeMermaidText(String(alias ?? config.alias ?? key).replace(/^"(.*)"$/, '$1'));
+      if(create)events().push({type:'lifecycle',participantId:node.id,create:true});
       const box = [...stack].reverse().find(item => item.type === 'box');
       if (box) node.parentId = box.node.id;
       continue;
@@ -102,7 +116,10 @@ export function parseMermaidSequence(rawInput: string): DiagramImportResult {
       const label = decodeMermaidText(open[2] ?? '');
       const node: LogicalNode = { id: `section_mermaid_${sectionCount++}`, type: 'section', name: label || kind, properties: { fragmentType: kind, sequenceIds: [] } };
       const event: Extract<MermaidEvent, { type: 'fragment' }> = { type: 'fragment', sectionId: node.id, kind, label, branches: [{ events: [] }] };
-      events().push(event); logical.nodes.push(node); stack.push({ type: 'fragment', node, line, event });
+      // Fragments describe time ranges, so only the sequence view draws them.
+      events().push(event);
+      (metadata.frames ??= []).push(node);
+      stack.push({ type: 'fragment', node, line, event });
       if (kind !== 'rect' && !diagnostics.some(item => item.code === 'approximatePlayback')) diagnostics.push({ code: 'approximatePlayback', line, source: kind });
       continue;
     }
@@ -149,20 +166,9 @@ export function parseMermaidSequence(rawInput: string): DiagramImportResult {
   if (stack.length) throw new MermaidImportError('unbalanced', stack[stack.length - 1]!.line);
   if (!participants.size) throw new MermaidImportError('empty', 1);
   if ([...activationDepth.values()].some(depth => depth > 0)) diagnostics.push({ code: 'activationMismatch', line: rawInput.split('\n').length });
-  const visual = generateLayout(logical);
+  const visual = generateLayout(logical,{},options.direction,options.display);
   // Mermaid defines order, not elapsed time. Defaults apply only to new imports.
-  const sourceReady = new Map<string, number>();
-  let floor = 0;
-  logical.sequences.forEach((step, index) => {
-    const edge = logical.edges[index];
-    const base = sourceReady.get(edge.sourceId) ?? floor;
-    const start = index * 1000;
-    visual.timelines[step.id] = { sequenceId: step.id, duration: 1000, delay: Math.max(0, start - base) };
-    if (!step.isAsync) {
-      sourceReady.set(edge.targetId, start + 1000);
-      floor = Math.max(floor, start + 1000);
-    }
-  });
+  const choices = compileScenario(logical,visual,options.choices);
   const schedules = calculateSchedules(logical.sequences, visual.timelines, logical.edges, logical.nodes);
   for (const [id, seq] of noteSteps) {
     const schedule = seq ? schedules[seq] : undefined;
@@ -172,10 +178,10 @@ export function parseMermaidSequence(rawInput: string): DiagramImportResult {
     visual.layoutNodes[id] = { id, x: 40, y: 120 + Object.keys(visual.layoutNodes).length * 20, width: 220, height: 120 };
   }
   visual.annotations = annotations;
-  return { logicalData: logical, visualData: visual, diagnostics };
+  return { logicalData: logical, visualData: visual, diagnostics, choices };
 }
 
 export const mermaidAdapter: DiagramAdapter = {
   ...mermaidMetadata,
-  parse: async raw => parseMermaidSequence(raw),
+  parse: async (raw,options) => parseMermaidSequence(raw,options),
 };

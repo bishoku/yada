@@ -164,6 +164,9 @@ export interface VisualEdge {
 }
 
 export interface TimelineTiming {
+  /** For imported parallel spans, delay is relative to the diagram origin. */
+  absoluteDelay?: boolean;
+  measured?: { start: number; duration: number; traceEnd: number };
   sequenceId: string;      // Foreign Key → SequenceStep.id
   duration: number;        // Transition duration in milliseconds
   delay: number;           // Transition start delay in milliseconds

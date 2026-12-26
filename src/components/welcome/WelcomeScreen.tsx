@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Settings, Plus, ArrowRight, Play, Upload, Activity, Link2, ExternalLink, Info } from 'lucide-react';
+import { Settings, Plus, ArrowRight, Play, Upload, ExternalLink, Info } from 'lucide-react';
 import { ExamplePreview } from './components/ExamplePreview';
 import { useWelcome } from './hooks/useWelcome';
 import { WorkspaceList } from './components/WorkspaceList';
@@ -8,15 +8,12 @@ import { PreferencesModal } from './components/PreferencesModal';
 import { DeleteConfirmationModal } from './components/DeleteConfirmationModal';
 import { RenameWorkspaceModal } from './components/RenameWorkspaceModal';
 import { ImportConflictsModal } from './components/ImportConflictsModal';
-import { TextImportModal } from './TextImportModal';
-import { RefImportModal } from './components/RefImportModal';
-import { availableAdapters } from '../../adapters';
+import { ImportDialog } from './ImportDialog';
 import { useExperienceCopy } from '../../i18n/useExperienceCopy';
-import { interpolate, getStorageDescription } from '../../i18n/formatters';
+import { getStorageDescription } from '../../i18n/formatters';
 import { StorageService } from '../../services/storage';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
-import { Menu } from '../ui/Menu';
 import { Dialog } from '../ui/Dialog';
 import { Toast } from '../ui/Toast';
 
@@ -25,14 +22,13 @@ export const WelcomeScreen = () => {
   const {
     recentWorkspaces, language, theme, changeLanguage, changeTheme, googleUser, t,
     name, setName, description, setDescription, error, setError, loading,
-    showPrefModal, setShowPrefModal, activeTextModalAdapter, setActiveTextModalAdapter,
+    showPrefModal, setShowPrefModal, showImportMenu, setShowImportMenu,
     setImportState, setViewMode, workspaceToDelete, setWorkspaceToDelete,
     workspaceToRename, setWorkspaceToRename, renameName, setRenameName, importConflicts,
     handleExport, handleImport, confirmDelete, handleRenameWorkspace, handleCreate, handleQuickStart,
     handleLoadRecent, onGoogleSignIn, folder, creating, handleGrantPermission, handleResolveConflicts, handleCancelConflicts,
   } = welcome;
   const copy = useExperienceCopy();
-  const [showRefImport,setShowRefImport] = useState(false);
   const [showCreate,setShowCreate] = useState(false);
   const base = import.meta.env.BASE_URL;
   const permissionWait = folder.waiting && <div role="status" className="yada-permission-note">
@@ -56,11 +52,7 @@ export const WelcomeScreen = () => {
           <div className="yada-start-actions">
             <Button disabled={loading} busy={creating === 'blank'} onClick={() => { void handleQuickStart(); }}><Plus size={18} aria-hidden="true" />{copy.newDiagram}</Button>
             <Button variant="secondary" disabled={loading || !welcome.homeExample.diagram} busy={creating === 'example'} onClick={() => { void handleQuickStart(true); }}><Play size={17} aria-hidden="true" />{copy.example}</Button>
-            <Menu label={copy.import} locale={language === 'tr' ? 'tr-TR' : 'en'} disabled={loading} items={[
-              { id:'project', label:t.commonUi.importWorkspace, icon:<Upload />, onSelect:() => { void handleImport(); } },
-              ...availableAdapters.map(adapter => ({ id:adapter.id, label:interpolate(t.commonUi.importAdapter,{name:adapter.id === 'mermaid-sequence' ? copy.mermaidAdapter : adapter.name}), icon:<Activity />, onSelect:() => setActiveTextModalAdapter(adapter) })),
-              { id:'reference',label:copy.importReference,icon:<Link2 />,onSelect:()=>setShowRefImport(true) },
-            ]} />
+            <Button variant="secondary" disabled={loading} onClick={()=>setShowImportMenu(true)}><Upload size={16}/>{copy.import}</Button>
           </div>
           <Button variant="ghost" disabled={loading} className="yada-named-workspace" onClick={() => { setError(null); setShowCreate(true); }}>{copy.namedWorkspace}<ArrowRight size={15} aria-hidden="true" /></Button>
         </div>
@@ -83,7 +75,7 @@ export const WelcomeScreen = () => {
     <DeleteConfirmationModal workspace={workspaceToDelete} onClose={() => setWorkspaceToDelete(null)} onConfirm={confirmDelete} language={language} />
     <RenameWorkspaceModal workspace={workspaceToRename} renameName={renameName} setRenameName={setRenameName} loading={loading} onClose={() => { setWorkspaceToRename(null); setRenameName(''); }} onSubmit={handleRenameWorkspace} language={language} />
     <ImportConflictsModal importConflicts={importConflicts} onResolve={handleResolveConflicts} onCancel={handleCancelConflicts} language={language} />
-    {activeTextModalAdapter && <TextImportModal adapterId={activeTextModalAdapter.id} adapterName={activeTextModalAdapter.id === 'mermaid-sequence' ? copy.mermaidAdapter : activeTextModalAdapter.name} onClose={() => setActiveTextModalAdapter(null)} onSubmit={(adapterId,data) => { setActiveTextModalAdapter(null); setImportState(adapterId,data); setViewMode('import-preview'); }} />}
-    {showRefImport && <RefImportModal onClose={() => setShowRefImport(false)} />}
+    {showImportMenu && <ImportDialog onClose={()=>setShowImportMenu(false)} onProject={handleImport}
+      onText={(id,data)=>{setShowImportMenu(false);setImportState(id,data);setViewMode('import-preview');}} />}
   </main>;
 };

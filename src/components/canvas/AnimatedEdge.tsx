@@ -358,8 +358,9 @@ export const AnimatedEdge: React.FC<EdgeProps> = memo((props) => {
     .map((s) => s.stepNumber)
     .sort((a, b) => a - b)
     .filter((value, index, self) => self.indexOf(value) === index);
-  const protocolText = le?.protocol ? ` · ${le.protocol}` : '';
-  const stepLabel = stepNums.length > 0 ? `${stepNums.join(', ')}${protocolText}` : '';
+  const caption = le?.properties?.topology ? le.description : le?.protocol;
+  const protocolText = caption ? ` · ${caption}` : '';
+  const stepLabel = stepNums.length > 0 ? `${stepNums.join(', ')}${protocolText}` : le?.properties?.topology ? le.description ?? '' : '';
 
   const { labelRef, labelX, labelY } = useEdgeLabelPlacement(pathRef, edgePath, { x: defaultLabelX, y: defaultLabelY }, ve?.labelPosition ?? 50, stepLabel, props.source, props.target);
   const reconnectSource = reconnectCenter({ x: sourceX, y: sourceY }, sourcePosition);

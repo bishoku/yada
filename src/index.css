@@ -816,3 +816,16 @@ html:not(.dark) :where(.yada-topbar, .yada-modal, .yada-dialog) .text-slate-400 
   font-weight:600; text-align:center;
 }
 .dark .yada-component-tile { background:var(--color-slate-900); border-color:var(--color-slate-700); color:var(--color-slate-200); }
+
+.yada-dialog:has(.yada-import) { width: min(94vw, 34rem); }
+.yada-import select, .yada-import input[type=number] {
+  display: block; width: 100%; min-width: 0; margin-top: .25rem;
+  padding: .45rem .55rem; border: 1px solid var(--color-slate-300);
+  border-radius: .5rem; background: var(--color-slate-50); color: inherit;
+}
+.dark .yada-import select, .dark .yada-import input[type=number] {
+  border-color: var(--color-slate-700); background: var(--color-slate-950); color-scheme: dark;
+}
+.yada-import select:focus-visible, .yada-import textarea:focus-visible {
+  outline: 2px solid var(--color-indigo-500); outline-offset: 2px;
+}

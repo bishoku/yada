@@ -268,44 +268,25 @@ export class FileSystemAccessDriver implements IStorageDriver {
   async load_diagram(path: string, diagramId: string = 'default'): Promise<string> {
     const cleanedPath = this.sanitizePath(path);
 
-    // 1. Try reading Tauri format: diagrams/{diagramId}_logical.json and diagrams/{diagramId}_visual.json
-    try {
-      const logicalStr = await this.readTextFileByPath(`${cleanedPath}/diagrams/${diagramId}_logical.json`);
-      let visualStr = '{"canvas":{"zoom":1,"pan":{"x":0,"y":0}},"layoutNodes":{}}';
+    // Only a missing file permits fallback. Never substitute a different diagram
+    // for a broken indexed entry or mask permission and timeout failures.
+    const prefixes = [cleanedPath + '/diagrams/' + diagramId + '_'];
+    if (diagramId === 'default') prefixes.push(cleanedPath + '/');
+    for (const prefix of prefixes) {
+      let logicalData;
       try {
-        visualStr = await this.readTextFileByPath(`${cleanedPath}/diagrams/${diagramId}_visual.json`);
-      } catch {
-        // use default visual
+        logicalData = JSON.parse(await this.readTextFileByPath(prefix + 'logical.json'));
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'NotFoundError') continue;
+        throw error;
       }
-
-      const payload = {
-        schemaVersion: JSON.parse(logicalStr).schemaVersion ?? 1,
-        logicalData: JSON.parse(logicalStr),
-        visualData: JSON.parse(visualStr),
-      };
-      return JSON.stringify(payload);
-    } catch {
-      // fallback to legacy single file
-    }
-
-    // 2. Try root logical.json & visual.json (Tauri legacy fallback)
-    try {
-      const logicalStr = await this.readTextFileByPath(`${cleanedPath}/logical.json`);
-      let visualStr = '{"canvas":{"zoom":1,"pan":{"x":0,"y":0}},"layoutNodes":{}}';
+      let visualData = { canvas: { zoom: 1, pan: { x: 0, y: 0 } }, layoutNodes: {} };
       try {
-        visualStr = await this.readTextFileByPath(`${cleanedPath}/visual.json`);
-      } catch {
-        // ignore
+        visualData = JSON.parse(await this.readTextFileByPath(prefix + 'visual.json'));
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error;
       }
-
-      const payload = {
-        schemaVersion: JSON.parse(logicalStr).schemaVersion ?? 1,
-        logicalData: JSON.parse(logicalStr),
-        visualData: JSON.parse(visualStr),
-      };
-      return JSON.stringify(payload);
-    } catch {
-      // fallback
+      return JSON.stringify({ schemaVersion: logicalData.schemaVersion ?? 1, logicalData, visualData });
     }
 
     // 3. Try ${diagramId}.json

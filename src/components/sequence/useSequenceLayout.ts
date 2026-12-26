@@ -43,6 +43,7 @@ export interface SeqParticipantData {
   totalSlots: number;
   messageSlots: number[];
   activityIntervals: ParticipantInterval[];
+  marks?: {slot:number; end?:number; kind:'activation'|'create'|'destroy'}[];
   logicalId: string;
 }
 
@@ -75,7 +76,7 @@ export function buildSequenceLayout(logicalData: LogicalDiagram, schedules: Reco
   if (!nodes.length || !sequences.length) return { rfNodes: [], rfEdges: [] };
 
   const participants = nodes.filter((n) => n.type !== 'section');
-  const sections     = nodes.filter((n) => n.type === 'section');
+  const sections = nodes.filter((n) => n.type === 'section').concat(logicalData.sequenceDiagram?.frames ?? []);
   if (!participants.length) return { rfNodes: [], rfEdges: [] };
 
   // ── Step 1: Participant order ────────────────────────────────────────────
@@ -85,6 +86,29 @@ export function buildSequenceLayout(logicalData: LogicalDiagram, schedules: Reco
   // ── Step 2: Time-ordered slot assignment ─────────────────────────────────
   const { fwdSlotMap, retSlotMap, totalSlots, activityByParticipant, slotsByParticipant } = buildSequencePlayback(sequences, edges, schedules);
 
+  const marks = new Map<string,NonNullable<SeqParticipantData['marks']>>();
+  const starts = new Map<string,number[]>();
+  let slot=0;
+  function annotate(events: import('../../types/mermaid').MermaidEvent[]) {
+    for(const e of events) {
+      if(e.type==='message') slot=fwdSlotMap.get(e.sequenceId) ?? slot;
+      if(e.type==='fragment')for(const branch of e.branches)annotate(branch.events);
+      if(e.type!=='activation' && e.type!=='lifecycle') continue;
+      const id=e.participantId;
+      const list=marks.get(id)??[];
+      if(e.type==='lifecycle'){
+        const slots=slotsByParticipant.get(id)??[];
+        list.push({slot:(e.create?slots[0]:slots.at(-1))??slot,kind:e.create?'create':'destroy'});
+      } else {
+        const open=starts.get(id)??[];
+        if(e.active)open.push(slot);
+        else if(open.length)list.push({slot:open.pop()!,end:slot,kind:'activation'});
+        starts.set(id,open);
+      }
+      marks.set(id,list);
+    }
+  }
+  if(logicalData.sequenceDiagram?.showLifelineMarks)annotate(logicalData.sequenceDiagram.events);
   const lifelineHeight = (totalSlots + 1) * MESSAGE_ROW_HEIGHT;
 
   // ── Step 3: Participant nodes ────────────────────────────────────────────
@@ -105,7 +129,7 @@ export function buildSequenceLayout(logicalData: LogicalDiagram, schedules: Reco
         totalSlots,
         messageSlots: slotsByParticipant.get(p.id) ?? [],
         activityIntervals: activityByParticipant.get(p.id) ?? [],
-        logicalId: p.id,
+        logicalId: p.id, marks: marks.get(p.id),
       } satisfies SeqParticipantData,
       draggable: false,
       selectable: false,

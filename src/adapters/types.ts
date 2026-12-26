@@ -27,6 +27,15 @@ export interface ImportFilter {
   ast?: FilterAST;  // Advanced AST filter
   nodeTypeMappings?: NodeTypeMappingRule[];
   simulationMultiplier?: number;
+  traceId?: string;
+  detail?: 'services' | 'infrastructure' | 'detailed';
+  context?: boolean;
+  timing?: 'measured' | 'presentation';
+  choices?: Record<string, number>;
+  route?: string[];
+  direction?: 'LR' | 'RL' | 'TB' | 'BT';
+  display?: import('../types').NodeDisplayMode;
+  language?: 'tr' | 'en';
 }
 
 export interface AttributeMetadata {
@@ -37,6 +46,7 @@ export interface AttributeMetadata {
 
 export interface TraceMetadata {
   attributes: AttributeMetadata[];
+  traces?: TraceSummary[];
 }
 
 export interface ImportDiagnostic {
@@ -48,6 +58,9 @@ export interface DiagramImportResult {
   logicalData: LogicalDiagram;
   visualData: VisualDiagram;
   diagnostics?: ImportDiagnostic[];
+  warnings?: string[];
+  choices?: ScenarioChoice[];
+  summary?: { duration: number; errors: number; missing: number; matched: number };
 }
 
 export interface DiagramAdapter {
@@ -58,4 +71,18 @@ export interface DiagramAdapter {
   importMethod?: 'file-picker' | 'text-modal';
   parse: (rawInput: string, filters?: ImportFilter) => Promise<DiagramImportResult>;
   extractMetadata?: (rawInput: string) => Promise<TraceMetadata>;
+}
+
+export interface TraceSummary {
+  id: string;
+  name: string;
+  count: number;
+  duration: number;
+  errors: number;
+}
+export interface ScenarioChoice {
+  id: string;
+  kind: 'alt' | 'opt' | 'loop';
+  label: string;
+  options: string[];
 }

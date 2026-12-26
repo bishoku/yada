@@ -720,7 +720,7 @@ ${portableUiFontsCss}
       // RT nesting
       sortedSeqs.forEach(seq => {
         const src = seqNodes[seq.id].src;
-        const parentId = src ? activeRTTargets[src] : undefined;
+        const parentId = src && !timelines[seq.id]?.absoluteDelay ? activeRTTargets[src] : undefined;
 
         if (parentId) {
           nested[seq.id] = true;
@@ -728,7 +728,7 @@ ${portableUiFontsCss}
           childrenOf[parentId].push(seq);
         }
 
-        if (seq.isRoundTrip) {
+        if (seq.isRoundTrip && !timelines[seq.id]?.absoluteDelay) {
           const tgt = seqNodes[seq.id].tgt;
           if (tgt) activeRTTargets[tgt] = seq.id;
         }
@@ -837,7 +837,7 @@ ${portableUiFontsCss}
           // Primary: source-chain predecessor end. Fallback: global floor.
           const sourceChainEnd = nodeEndTime[src]; // undefined if no predecessor
           const baseStart = sourceChainEnd !== undefined ? sourceChainEnd : globalFloor;
-          const startTime = baseStart + delay;
+          const startTime = tConf.absoluteDelay ? delay : baseStart + delay;
 
           const totalEnd = processStep(seq, startTime);
 
@@ -861,7 +861,7 @@ ${portableUiFontsCss}
     maxDuration = schedules.length > 0
       ? Math.max(...schedules.map(s => {
           const ipEnd = s.internalProcess ? s.internalProcess.end : 0;
-          return Math.max(s.end, ipEnd);
+          return Math.max(s.end, ipEnd, initialData.visualData.timelines?.[s.id]?.measured?.traceEnd ?? 0);
         })) + 500
       : 2000;
 
@@ -1090,7 +1090,7 @@ ${portableUiFontsCss}
           .filter(seq => seq.edgeId === edge.id)
           .sort((a, b) => a.stepNumber - b.stepNumber);
 
-        if (edgeSeqs.length > 0) {
+        if (edgeSeqs.length > 0 || (edge.properties?.topology && edge.description)) {
           // Temporary path element to calculate midpoint length
           const tempPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
           tempPath.setAttribute('d', pathData);
@@ -1123,7 +1123,9 @@ ${portableUiFontsCss}
             .sort((a, b) => a - b)
             .filter((value, index, self) => self.indexOf(value) === index);
           const protocolText = edge.protocol ? '- [' + edge.protocol + ']' : '';
-          const stepText = stepNums.length > 0 ? stepNums.join(',') + protocolText : '';
+          const stepText = edge.properties?.topology
+        ? [stepNums.join(','), edge.description].filter(Boolean).join(' · ')
+        : stepNums.length > 0 ? stepNums.join(',') + protocolText : '';
           const badgeW = Math.max(22, stepText.length * 6 + 12);
           const badgeH = 16;
 

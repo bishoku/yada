@@ -103,7 +103,7 @@ export const ActiveFiltersBar: React.FC<ActiveFiltersBarProps> = ({
   const renderSlider = () => (
     <div className="ml-auto flex items-center gap-3 pr-2 border-l border-slate-200 dark:border-slate-700 pl-4">
       <div className="flex flex-col">
-        <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">{uiCopy.playbackSpeed}</label>
+        <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">{language==='tr'?'Süre çarpanı':'Time scale'}</label>
         <div className="flex items-center gap-2">
           <input
             type="range"

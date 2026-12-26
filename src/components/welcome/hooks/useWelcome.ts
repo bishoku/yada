@@ -6,11 +6,15 @@ import { useFolderAccess } from './useFolderAccess';
 import { FolderError } from '../../../services/storage/folderAccess';
 import { useState, useRef } from 'react';
 import { useAppStore } from '../../../store/useAppStore';
-import { isTauri, StorageService } from '../../../services/storage';
+import { StorageService } from '../../../services/storage';
 import type { ImportConflict, ConflictResolution } from '../../../utils/workspaceZip';
 import { translations } from '../../../i18n/translations';
-import { DiagramAdapter } from '../../../adapters/types';
 import { WorkspaceMeta } from '../../../types';
+
+// Stay on Home until all files are ready, so a failed import remains visible.
+async function createImportTarget(name: string, description: string): Promise<WorkspaceMeta> {
+  return JSON.parse(await StorageService.create_workspace(name, description));
+}
 
 export const useWelcome = () => {
   const recentWorkspaces = useAppStore((s) => s.recentWorkspaces);
@@ -34,7 +38,6 @@ export const useWelcome = () => {
   const [loading, setLoading] = useState(false);
   const [showPrefModal, setShowPrefModal] = useState(false);
   const [showImportMenu, setShowImportMenu] = useState(false);
-  const [activeTextModalAdapter, setActiveTextModalAdapter] = useState<DiagramAdapter | null>(null);
 
   const setImportState = useAppStore((s) => s.setImportState);
   const setViewMode = useAppStore((s) => s.setViewMode);
@@ -83,7 +86,7 @@ export const useWelcome = () => {
 
     const repaired = (await import('../../../utils/workspaceZip')).repairDiagram(logData, visData);
     const wsName = baseName.replace(/\.[^/.]+$/, '');
-    const ws = await createWorkspace(wsName, 'Imported from embedded diagram image');
+    const ws = await createImportTarget(wsName, 'Imported from embedded diagram image');
 
     await StorageService.save_diagram(
       ws.path,
@@ -95,110 +98,24 @@ export const useWelcome = () => {
     await loadWorkspace(ws.path);
   };
 
-  const handleImport = async () => {
+  const handleImport = async (file: File) => {
+    setShowImportMenu(false);
+    setLoading(true);
+    setError(null);
     try {
-      if (StorageService.getLocalFolder()) {
-        setLoading(true);
-        try { await folder.authorize(); } finally { setLoading(false); }
-      }
-      if (isTauri()) {
-        const { open } = await import('@tauri-apps/plugin-dialog');
-        const { readFile } = await import('@tauri-apps/plugin-fs');
-        const selected = await open({
-          multiple: false,
-          filters: [
-            { name: 'YADA Supported Files (*.dproj, *.png, *.svg)', extensions: ['dproj', 'png', 'svg'] },
-          ],
-          title: t.selectProjectFile,
-        });
-        if (!selected || typeof selected !== 'string') return;
-        setLoading(true);
-
-        const lower = selected.toLowerCase();
-        if (lower.endsWith('.png')) {
-          const rawBytes = await readFile(selected);
-          const extracted = (await import('../../../utils/imageMetadata')).extractPngMetadata(rawBytes.buffer) as any;
-          if (extracted) {
-            await importFromExtractedData(extracted, selected.split('/').pop() || 'Diagram');
-            return;
-          }
-          throw new Error(message(language, "useWelcome.noEmbeddedYADADataInPNGFile"));
-        } else if (lower.endsWith('.svg')) {
-          const rawBytes = await readFile(selected);
-          const text = new TextDecoder().decode(rawBytes);
-          const extracted = (await import('../../../utils/imageMetadata')).extractSvgMetadata(text) as any;
-          if (extracted) {
-            await importFromExtractedData(extracted, selected.split('/').pop() || 'Diagram');
-            return;
-          }
-          throw new Error(message(language, "useWelcome.noEmbeddedYADADataInSVGFile"));
-        } else {
-          const zipData = await readFile(selected);
-          await runImport(zipData);
-        }
+      await folder.authorize();
+      if (/\.dproj$/i.test(file.name)) {
+        await runImport(await file.arrayBuffer());
       } else {
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.accept = '.dproj,.png,.svg';
-        input.onchange = async (e: any) => {
-          const file = e.target.files?.[0];
-          if (!file) return;
-          setLoading(true);
-          const fileName = file.name.toLowerCase();
-
-          if (fileName.endsWith('.png')) {
-            const reader = new FileReader();
-            reader.onload = async (event: any) => {
-              try {
-                const buf = event.target.result as ArrayBuffer;
-                const extracted = (await import('../../../utils/imageMetadata')).extractPngMetadata(buf) as any;
-                if (extracted) {
-                  await importFromExtractedData(extracted, file.name);
-                } else {
-                  throw new Error(message(language, "useWelcome.noEmbeddedYADADataInPNGFile"));
-                }
-              } catch (err: any) {
-                setError(err.message || err.toString());
-                setLoading(false);
-              }
-            };
-            reader.readAsArrayBuffer(file);
-          } else if (fileName.endsWith('.svg')) {
-            const reader = new FileReader();
-            reader.onload = async (event: any) => {
-              try {
-                const text = event.target.result as string;
-                const extracted = (await import('../../../utils/imageMetadata')).extractSvgMetadata(text) as any;
-                if (extracted) {
-                  await importFromExtractedData(extracted, file.name);
-                } else {
-                  throw new Error(message(language, "useWelcome.noEmbeddedYADADataInSVGFile"));
-                }
-              } catch (err: any) {
-                setError(err.message || err.toString());
-                setLoading(false);
-              }
-            };
-            reader.readAsText(file);
-          } else {
-            const reader = new FileReader();
-            reader.onload = async (event: any) => {
-              try {
-                const zipData = event.target.result as ArrayBuffer;
-                await runImport(zipData);
-              } catch (err: any) {
-                setError(err.message || err.toString());
-                setLoading(false);
-              }
-            };
-            reader.readAsArrayBuffer(file);
-          }
-        };
-        input.click();
-        return;
+        const {extractPngMetadata,extractSvgMetadata} = await import('../../../utils/imageMetadata');
+        const png = /\.png$/i.test(file.name);
+        const data = png ? extractPngMetadata(await file.arrayBuffer()) : extractSvgMetadata(await file.text());
+        if (!data) throw new Error(message(language, png ? 'useWelcome.noEmbeddedYADADataInPNGFile' : 'useWelcome.noEmbeddedYADADataInSVGFile'));
+        await importFromExtractedData(data, file.name);
       }
     } catch (err: any) {
       if (err.name !== 'AbortError') setError(folder.describe(err, err.message || err.toString()));
+    } finally {
       setLoading(false);
     }
   };
@@ -218,7 +135,7 @@ export const useWelcome = () => {
 
       const ws = await (await import('../../../utils/workspaceZip')).importWorkspace(
         zipData,
-        createWorkspace,
+        createImportTarget,
         saveDiagramFn,
         resolveConflictsFn,
         language
@@ -371,8 +288,6 @@ export const useWelcome = () => {
     setShowPrefModal,
     showImportMenu,
     setShowImportMenu,
-    activeTextModalAdapter,
-    setActiveTextModalAdapter,
     setImportState,
     setViewMode,
     workspaceToDelete,

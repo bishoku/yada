@@ -90,7 +90,9 @@ export const RefImportModal: React.FC<RefImportModalProps> = ({ onClose }) => {
   };
 
   const applyPreview = (payload: any) => {
-    if (payload.logicalData && payload.visualData) {
+    if (Array.isArray(payload?.logicalData?.nodes) && Array.isArray(payload.logicalData.edges) &&
+        Array.isArray(payload.logicalData.sequences) && payload.visualData?.layoutNodes && payload.visualData?.layoutEdges) {
+      useAppStore.getState().setImportState(null, null);
       if (payload.currentView) {
         useAppStore.getState().setView(payload.currentView);
       }

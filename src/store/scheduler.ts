@@ -30,7 +30,7 @@ export const calculateSchedules = (
   // RT nesting: round-trip steps can have nested children
   sortedSeqs.forEach(seq => {
     const { src } = seqNodes.get(seq.id)!;
-    const parentId = src ? activeRTTargets.get(src) : undefined;
+    const parentId = src && !timelines[seq.id]?.absoluteDelay ? activeRTTargets.get(src) : undefined;
 
     if (parentId) {
       nested.add(seq.id);
@@ -38,7 +38,7 @@ export const calculateSchedules = (
       childrenOf.get(parentId)!.push(seq);
     }
 
-    if (seq.isRoundTrip) {
+    if (seq.isRoundTrip && !timelines[seq.id]?.absoluteDelay) {
       const { tgt } = seqNodes.get(seq.id)!;
       if (tgt) activeRTTargets.set(tgt, seq.id);
     }
@@ -149,7 +149,7 @@ export const calculateSchedules = (
       // respect the step-number ordering barrier.
       const sourceChainEnd = nodeEndTime.get(src); // undefined ⟹ no predecessor
       const baseStart = sourceChainEnd !== undefined ? sourceChainEnd : globalFloor;
-      const startTime = baseStart + delay;
+      const startTime = timing.absoluteDelay ? delay : baseStart + delay;
 
       const totalEnd = processStep(seq, startTime);
 

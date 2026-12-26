@@ -1,3 +1,5 @@
+import { modeSize } from '../features/appearance/nodeAppearance';
+import type { NodeDisplayMode } from '../types';
 import { LogicalDiagram, VisualDiagram, VisualNode, VisualEdge } from '../types';
 import { getLayoutedElements } from '../utils/layout';
 
@@ -15,32 +17,32 @@ const SECTION_PADDING = 40; // Padding around children inside a section
 export const generateLayout = (
   logicalData: LogicalDiagram,
   baseVisualData: Partial<VisualDiagram> = {},
-  direction: 'TB' | 'LR' = 'LR'
+  direction: 'TB' | 'LR' | 'RL' | 'BT' = 'LR',
+  display?: NodeDisplayMode
 ): VisualDiagram => {
   const { nodes, edges } = logicalData;
 
   // Separate section nodes from leaf nodes
-  const sectionNodes = nodes.filter(n => n.type === 'section');
-  const leafNodes = nodes.filter(n => n.type !== 'section');
+  const sectionNodes = nodes.filter((n) => n.type === 'section');
+  const leafNodes = nodes.filter((n) => n.type !== 'section');
 
   // Convert leaf nodes to reactflow-compatible objects for Dagre
-  const rfNodes = leafNodes.map(n => ({
+  const rfNodes = leafNodes.map((n) => ({
     id: n.id,
     position: { x: 0, y: 0 }, // Initial
     data: { name: n.name, type: n.type },
-    width: NODE_WIDTH,
-    height: NODE_HEIGHT
+    ...modeSize[display ?? 'default'],
   }));
 
   // Convert logical edges to reactflow-compatible objects for Dagre
   // Only include edges between leaf nodes (sections don't have edges)
-  const leafNodeIds = new Set(leafNodes.map(n => n.id));
+  const leafNodeIds = new Set(leafNodes.map((n) => n.id));
   const rfEdges = edges
-    .filter(e => leafNodeIds.has(e.sourceId) && leafNodeIds.has(e.targetId))
-    .map(e => ({
+    .filter((e) => leafNodeIds.has(e.sourceId) && leafNodeIds.has(e.targetId))
+    .map((e) => ({
       id: e.id,
       source: e.sourceId,
-      target: e.targetId
+      target: e.targetId,
     }));
 
   // Run the layout algorithm on leaf nodes only
@@ -48,23 +50,24 @@ export const generateLayout = (
 
   // Map back to VisualNode map
   const layoutNodes: Record<string, VisualNode> = {};
-  layoutedNodes.forEach(rn => {
+  layoutedNodes.forEach((rn) => {
     layoutNodes[rn.id] = {
       id: rn.id,
       x: rn.position.x,
       y: rn.position.y,
       width: rn.width,
       height: rn.height,
+      ...(display && { displayMode: display }),
       zIndex: 1, // Default zIndex
-      theme: 'blue' // Default theme
+      theme: 'blue', // Default theme
     };
   });
 
   // ── Compute section node bounds from children ──────────────────────────
   // For each section, find its children (nodes with parentId === section.id),
   // compute the bounding box, and position the section to enclose them.
-  sectionNodes.forEach(section => {
-    const children = nodes.filter(n => n.parentId === section.id);
+  sectionNodes.reverse().forEach((section) => {
+    const children = nodes.filter((n) => n.parentId === section.id);
 
     if (children.length === 0) {
       // Section with no children — place it at a default position
@@ -75,15 +78,17 @@ export const generateLayout = (
         width: NODE_WIDTH + SECTION_PADDING * 2,
         height: NODE_HEIGHT + SECTION_PADDING * 2,
         zIndex: -1,
-        theme: 'blue'
+        theme: 'blue',
       };
       return;
     }
 
-    let minX = Infinity, minY = Infinity;
-    let maxX = -Infinity, maxY = -Infinity;
+    let minX = Infinity,
+      minY = Infinity;
+    let maxX = -Infinity,
+      maxY = -Infinity;
 
-    children.forEach(child => {
+    children.forEach((child) => {
       const cv = layoutNodes[child.id];
       if (!cv) return;
       const cw = cv.width ?? NODE_WIDTH;
@@ -99,8 +104,8 @@ export const generateLayout = (
     // Position the section so it encloses all children with padding
     const sectionX = minX - SECTION_PADDING;
     const sectionY = minY - SECTION_PADDING;
-    const sectionWidth = (maxX - minX) + SECTION_PADDING * 2;
-    const sectionHeight = (maxY - minY) + SECTION_PADDING * 2;
+    const sectionWidth = maxX - minX + SECTION_PADDING * 2;
+    const sectionHeight = maxY - minY + SECTION_PADDING * 2;
 
     layoutNodes[section.id] = {
       id: section.id,
@@ -109,17 +114,44 @@ export const generateLayout = (
       width: sectionWidth,
       height: sectionHeight,
       zIndex: -1, // Behind children
-      theme: 'blue'
+      theme: 'blue',
     };
   });
 
+  // Dagre coordinates are global. Children in YADA are parent-relative.
+  const positions = new Map(nodes.map((n) => [n.id, { ...layoutNodes[n.id] }]));
+  for (const node of nodes) {
+    const parent = node.parentId && positions.get(node.parentId);
+    if (!parent) continue;
+    const position = layoutNodes[node.id];
+    position.x -= parent.x;
+    position.y -= parent.y;
+  }
+
   // Map edges to VisualEdge map
   const layoutEdges: Record<string, VisualEdge> = {};
-  edges.forEach(e => {
+  edges.forEach((e) => {
+    const from = positions.get(e.sourceId);
+    const to = positions.get(e.targetId);
+    const horizontal = direction === 'LR' || direction === 'RL';
+    const sign = direction === 'LR' || direction === 'TB' ? 1 : -1;
+    const backwards = from && to && sign * (horizontal ? to.x - from.x : to.y - from.y) < 0;
+    // Return paths should clear intervening cards. Explicit architecture ports win.
+    if (e.properties?.topology && backwards) {
+      const side = horizontal ? 'bottom:50' : 'right:50';
+      layoutEdges[e.id] = {
+        id: e.id,
+        sourceHandle: side,
+        targetHandle: side,
+        connectionType: 'smoothstep',
+        showArrow: true,
+      };
+      return;
+    }
     layoutEdges[e.id] = {
       id: e.id,
-      sourceHandle: direction === 'LR' ? 'right:50' : 'bottom:50',
-      targetHandle: direction === 'LR' ? 'left:50' : 'top:50',
+      sourceHandle: { LR: 'right', RL: 'left', TB: 'bottom', BT: 'top' }[direction] + ':50',
+      targetHandle: { LR: 'left', RL: 'right', TB: 'top', BT: 'bottom' }[direction] + ':50',
       showArrow: true,
     };
   });

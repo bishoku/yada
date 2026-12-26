@@ -42,15 +42,35 @@ Sequence timing bars accept mouse, touch and pen pointer input. Dragging preview
 
 Timeline and sequence controls share English/Turkish domain terminology. Number formatting follows the selected language. Diagram labels, schema keys and stored numeric values remain unchanged. Remaining older UI areas may still use legacy translation patterns.
 
+## Import an existing diagram or trace
+
+On Home, open **Import**. Drop a file, paste text, or enter a shared reference and its PIN if required. For Markdown files with multiple fenced Mermaid blocks, select the block to import. Check the detected format and choose **Preview**. Use **Edit source** to correct the input before saving.
+
+**Add to workspace** creates a new diagram. If its name is taken, YADA adds a suffix. If the destination index cannot be read, check folder access or choose another workspace. For a legacy workspace without an index, open the workspace from Home once so YADA can validate the default diagram and rebuild the index. A malformed index needs recovery from a valid copy.
+
+A `.dproj` file or a PNG or SVG with embedded YADA data opens in a new workspace. A workspace export includes the diagram list, individual diagrams and the custom components they use. It also includes the default diagram (or first diagram) as `diagram.json` for older readers. Older single-diagram packages still open.
+
+### OpenTelemetry and Grafana Tempo
+
+Load OTLP JSON with `resourceSpans` or a Tempo export with `batches`. Pick one trace and choose services, infrastructure or detailed spans. Filter on attributes and decide whether to include parent calls. An empty match disables saving. The summary flags errors and missing parent spans.
+
+**Measured** at 1× keeps recorded offsets and concurrent calls. **Presentation** stretches short traces for easier playback. A span records an operation's duration. The animated return path is illustrative and cannot reveal separate network transit times. Repeated calls can be retries or distinct requests.
+
+The saved diagram contains derived labels, timing and call information. Detailed mode can include event names. Review service names, operation paths and event names for sensitive data before sharing.
+
+### Mermaid Flowchart and Architecture
+
+Import `flowchart` or `graph` with LR, RL, TD, TB or BT direction, common node labels, decisions, labeled links, cycles and subgraphs. Import `architecture-beta` to map services, groups, icons and edge ports. YADA draws its own component cards. Junctions become components, and unknown icons use a fallback. Custom styling and interactive directives have limited support.
+
+Both formats open as static maps. Use **Add hop** to choose a first connection and follow outgoing links. Add a cycle again to repeat it. Only chosen steps play. Each starts with an editable one-second duration.
+
 ## Mermaid sequence import and export
 
-Import Mermaid text or `.mmd`/`.mermaid` files from the welcome screen's import menu. The preview lists unsupported statements with source line numbers and explains playback approximations. Invalid block nesting prevents saving the preview.
+Import `sequenceDiagram` text or a `.mmd` or `.mermaid` file. Preview warnings identify unsupported lines. Invalid block nesting prevents saving.
 
-Supported interchange includes participants/actors and aliases, declaration order, repeated/reverse/self messages, solid/dashed/open/cross/bidirectional arrows, notes and line breaks, explicit and shorthand activations, boxes, title/autonumber, and nested `alt`/`else`, `opt`, `loop`, `par`/`and`, `critical`/`option`, `break`, and `rect` blocks. This is a supported subset, not a claim of complete Mermaid syntax compatibility. Participant JSON configurations, creation/destruction, actor menus, newer half-arrow/central-connection syntax, and configuration directives are not interpreted.
+YADA supports actors, participants, aliases, common JSON participant types, creation and destruction, repeated, reverse and self messages, notes, activations, boxes, title, autonumber and nested fragments. Use **Sequence** to inspect lifelines. Parallel branches start together. Choose an `alt` branch, skip an `opt` block or set a loop count for playback. The original branches remain available for Mermaid export. Conditions are never evaluated as code. Actor menus, configuration directives and some arrow variants are unsupported.
 
-Use **Export → Mermaid sequence diagram (.mmd)** to preview, copy or download text. Current participant names, connection descriptions and note text are exported. Imported block structure and activation directives are retained through saving/reloading. Deleting referenced content produces an export warning, and new steps are appended to imported structure. If step ordering has changed, the exporter warns that the retained block order may differ. Existing YADA round trips export as forward and return messages using their scheduled order.
-
-Mermaid does not encode YADA timing, animation, custom SVG assets or canvas styling. Keep `.dproj` for a lossless editable project. Imported blocks/activations are preserved semantically for Mermaid re-export. YADA playback presents all messages and does not evaluate alternatives, repeat loops or reproduce full Mermaid activation semantics. Notes remain sticky notes on the topology canvas. New imports receive authored-order playback defaults. Existing diagrams keep their stored IDs, durations, delays and round-trip behavior. Optional metadata uses schema v2 and requires no migration of existing files.
+Use **Export → Mermaid sequence diagram (.mmd)** to preview, copy or download text. The exporter uses current participant names, messages and notes. It warns if referenced elements are deleted or if the retained block order differs from the edited timeline. Round trips become forward and return messages. Keep `.dproj` to preserve YADA styling, custom assets, timing and playback choices. Existing diagrams keep their saved schedules.
 
 See the [Mermaid syntax reference](https://mermaid.js.org/syntax/sequenceDiagram.html).
 

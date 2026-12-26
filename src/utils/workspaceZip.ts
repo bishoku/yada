@@ -1,3 +1,4 @@
+import { parseIndex, readIndex, safeEntry, isMissingFile } from '../services/storage/diagramIndex';
 import { message } from '../i18n/messages';
 import JSZip from 'jszip';
 import { StorageService, isTauri } from '../services/storage';
@@ -188,52 +189,40 @@ export interface ImportConflict {
 
 export type ConflictResolution = 'overwrite' | 'copy' | 'skip';
 
-/**
- * Exports a workspace and its custom components into a .dproj ZIP file.
- */
-export const exportWorkspace = async (
-  workspace: WorkspaceMeta,
-  language: 'tr' | 'en'
-): Promise<void> => {
+// Keep diagram.json for old readers. The index is authoritative for new readers.
+export async function buildWorkspaceArchive(workspace: WorkspaceMeta) {
+  const zip = new JSZip();
+  const entries = await readIndex(workspace.path).catch(error => {
+    if (!isMissingFile(error)) throw error;
+    return [{ id: 'default', name: workspace.name, updatedAt: workspace.createdAt }];
+  });
+  if (!entries.length) throw new Error('No diagrams to export');
+  const components = new Set<string>();
+  zip.file('workspace.json', JSON.stringify(workspace));
+  zip.file('diagrams/index.json', JSON.stringify({ diagrams: entries }));
+  const primary = entries.find(d => d.id === 'default') ?? entries[0];
+  for (const entry of entries) {
+    const json = await StorageService.load_diagram(workspace.path, entry.id);
+    const diagram = JSON.parse(json);
+    for (const node of (diagram.logicalData ?? diagram.logical).nodes) {
+      if (node.type?.startsWith('custom-comp-') && safeEntry(node.type)) components.add(node.type);
+    }
+    zip.file('diagrams/' + entry.id + '.json', json);
+    if (entry === primary) zip.file('diagram.json', json);
+  }
+  if (components.size) {
+    const dir = await StorageService.get_global_components_dir();
+    for (const id of components) {
+      const content = await StorageService.read_text_file(dir + '/' + id + '.json');
+      zip.file('components/' + id + '.json', content);
+    }
+  }
+  return zip;
+}
+
+export const exportWorkspace = async (workspace: WorkspaceMeta, language: 'tr' | 'en'): Promise<void> => {
   try {
-    // 1. Load diagram data
-    const diagJson = await StorageService.load_diagram(workspace.path);
-    const diag = JSON.parse(diagJson);
-
-    const logicalData = diag.logicalData || diag.logical || { nodes: [], edges: [] };
-    const nodes = logicalData.nodes || [];
-
-    // 2. Identify custom components used in the diagram
-    const customCompIds = nodes
-      .filter((n: any) => n.type && n.type.startsWith('custom-comp-'))
-      .map((n: any) => n.type);
-    const uniqueCompIds = Array.from(new Set(customCompIds)) as string[];
-
-    // 3. Load custom component contents
-    const componentsDir = await StorageService.get_global_components_dir();
-    const componentsData: Record<string, string> = {};
-    for (const compId of uniqueCompIds) {
-      try {
-        const compPath = `${componentsDir}/${compId}.json`;
-        const content = await StorageService.read_text_file(compPath);
-        componentsData[compId] = content;
-      } catch (err) {
-        console.error(`Failed to read custom component ${compId}:`, err);
-      }
-    }
-
-    // 4. Create ZIP archive
-    const zip = new JSZip();
-    zip.file('workspace.json', JSON.stringify(workspace, null, 2));
-    zip.file('diagram.json', diagJson);
-
-    if (Object.keys(componentsData).length > 0) {
-      const compFolder = zip.folder('components');
-      for (const [compId, content] of Object.entries(componentsData)) {
-        compFolder?.file(`${compId}.json`, content);
-      }
-    }
-
+    const zip = await buildWorkspaceArchive(workspace);
     const zipBlob = await zip.generateAsync({ type: 'blob' });
     const defaultName = `${workspace.name.replace(/[^a-zA-Z0-9_-]/g, '_')}.dproj`;
 
@@ -286,116 +275,77 @@ export const importWorkspace = async (
     }
 
     const originalMeta = JSON.parse(await workspaceFile.async('string'));
-    const diagramJson = await diagramFile.async('string');
-    // Validate the document before creating a workspace or writing components.
-    const parsedDiagram = JSON.parse(diagramJson);
-    const importedLogical = parsedDiagram.logical || parsedDiagram.logicalData;
-    if (!originalMeta || typeof originalMeta.name !== 'string' || !importedLogical || !Array.isArray(importedLogical.nodes) || !Array.isArray(importedLogical.edges)) {
-      throw new Error(message(language, 'workspaceZip.invalidProjectFileMissingWorkspaceJsonOr'));
+    const index = zip.file('diagrams/index.json');
+    const entries = index ? parseIndex(await index.async('string')) : [{ id: 'default', name: originalMeta?.name }];
+    const invalid = () => new Error(message(language, 'workspaceZip.invalidProjectFileMissingWorkspaceJsonOr'));
+    if (!entries.length || typeof originalMeta?.name !== 'string') throw invalid();
+    const prepared = [];
+    for (const entry of entries) {
+      const file = index ? zip.file('diagrams/' + entry.id + '.json') : diagramFile;
+      if (!file) throw invalid();
+      const doc = JSON.parse(await file.async('string'));
+      const logical = doc.logicalData ?? doc.logical;
+      if (!Array.isArray(logical?.nodes) || !Array.isArray(logical.edges)) throw invalid();
+      prepared.push({ id: entry.id, ...repairDiagram({ ...logical, sequences: logical.sequences ?? [] }, doc.visualData ?? doc.visual ?? {}) });
     }
 
     // 1. Check custom component conflicts
-    const componentsFolder = zip.folder('components');
     const conflicts: ImportConflict[] = [];
     const componentsDir = await StorageService.get_global_components_dir();
-
-    // Safe array of component files inside ZIP
-    const filesToProcess: { fileName: string; fileObj: JSZip.JSZipObject }[] = [];
-    if (componentsFolder) {
-      componentsFolder.forEach((relPath, fileObj) => {
-        if (!fileObj.dir && relPath.endsWith('.json')) {
-          filesToProcess.push({ fileName: relPath, fileObj });
-        }
-      });
-    }
-
-    for (const item of filesToProcess) {
-      const compId = item.fileName.replace('.json', '');
-      const content = await item.fileObj.async('string');
-
-      let exists = false;
+    const files = new Map<string, string>();
+    const originals = new Map<string, string>();
+    for (const file of Object.values(zip.files)) {
+      if (file.dir || !file.name.startsWith('components/') || !file.name.endsWith('.json')) continue;
+      const id = file.name.slice('components/'.length, -5);
+      if (!safeEntry(id)) throw invalid();
+      const content = await file.async('string');
+      const component = JSON.parse(content);
+      if (!component || typeof component !== 'object' || Array.isArray(component)) throw invalid();
+      files.set(id, content);
       try {
-        await StorageService.read_text_file(`${componentsDir}/${compId}.json`);
-        exists = true;
-      } catch (_) {}
-
-      if (exists) {
-        const parsed = JSON.parse(content);
-        conflicts.push({
-          compId,
-          name: parsed.name || compId,
-          fileContent: content
-        });
+        const previous = await StorageService.read_text_file(componentsDir + '/' + id + '.json');
+        originals.set(id, previous);
+        conflicts.push({ compId: id, name: component.name || id, fileContent: content });
+      } catch (error) {
+        if (!isMissingFile(error)) throw error;
+      }
+    }
+    const resolutions = conflicts.length ? await resolveConflictsFn(conflicts) : {};
+    for (const { compId, fileContent } of conflicts) {
+      if (resolutions[compId] === 'overwrite') continue;
+      files.delete(compId);
+      if (resolutions[compId] !== 'copy') continue;
+      const id = 'custom-comp-' + crypto.randomUUID();
+      const copy = JSON.parse(fileContent);
+      copy.componentId = id;
+      copy.name += ' (' + message(language, 'workspaceZip.imported') + ')';
+      files.set(id, JSON.stringify(copy));
+      for (const { logicalData } of prepared) {
+        for (const node of logicalData.nodes) if (node.type === compId) node.type = id;
       }
     }
 
-    // 2. Obtain resolution from UI if conflicts exist
-    const resolutions = conflicts.length > 0 ? await resolveConflictsFn(conflicts) : {};
-    const idMapping: Record<string, string> = {};
-
-    // 3. Save custom components based on resolutions
-    // First, save non-conflicted ones
-    for (const item of filesToProcess) {
-      const compId = item.fileName.replace('.json', '');
-      const content = await item.fileObj.async('string');
-
-      const conflict = conflicts.find(c => c.compId === compId);
-      if (!conflict) {
-        // No conflict, save directly
-        await StorageService.save_text_file(`${componentsDir}/${compId}.json`, content);
-      }
-    }
-
-    // Handle conflicted ones
-    for (const conflict of conflicts) {
-      const resolution = resolutions[conflict.compId] || 'skip';
-
-      if (resolution === 'overwrite') {
-        await StorageService.save_text_file(`${componentsDir}/${conflict.compId}.json`, conflict.fileContent);
-      } else if (resolution === 'copy') {
-        const newCompId = `custom-comp-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-        const parsed = JSON.parse(conflict.fileContent);
-        parsed.componentId = newCompId;
-        parsed.name = `${parsed.name} (${message(language, "workspaceZip.imported")})`;
-
-        await StorageService.save_text_file(`${componentsDir}/${newCompId}.json`, JSON.stringify(parsed, null, 2));
-        idMapping[conflict.compId] = newCompId;
-      }
-      // If 'skip', do nothing (uses existing component in library)
-    }
-
-    // 4. Create the new workspace
-    // We modify name slightly to show imported status or keep it
-    const newName = `${originalMeta.name} (${message(language, "workspaceZip.imported2")})`;
+    const newName = originalMeta.name + ' (' + message(language, 'workspaceZip.imported2') + ')';
     const newWs = await createWorkspaceFn(newName, originalMeta.description || '');
-
-    // 5. Update diagram component IDs if mapping happened, and save it
-    const logicalData = parsedDiagram.logical || parsedDiagram.logicalData || { nodes: [], edges: [] };
-    const visualData = parsedDiagram.visual || parsedDiagram.visualData || {};
-
-    const nodes = logicalData.nodes || [];
-    nodes.forEach((node: any) => {
-      if (node.type && idMapping[node.type]) {
-        node.type = idMapping[node.type];
+    const written: string[] = [];
+    try {
+      for (const doc of prepared) {
+        await saveDiagramFn(newWs.path, doc.id, JSON.stringify(doc.logicalData), JSON.stringify(doc.visualData));
       }
-    });
-
-    const cleanLogical = {
-      ...logicalData,
-      nodes,
-      edges: logicalData.edges || [],
-      sequences: logicalData.sequences || []
-    };
-
-    // 5b. Auto-repair: handles, section coordinates, and sticky note consistency.
-    const { logicalData: repairedLogical, visualData: repairedVisual, repairs } = repairDiagram(cleanLogical, visualData);
-    if (repairs.length > 0) {
-      console.info(`[import] Applied ${repairs.length} repair(s):`, repairs);
+      if (index) await StorageService.save_text_file(newWs.path + '/diagrams/index.json', JSON.stringify({ diagrams: entries }));
+      for (const [id, content] of files) {
+        const path = componentsDir + '/' + id + '.json';
+        await StorageService.save_text_file(path, content);
+        written.push(id);
+      }
+    } catch (error) {
+      for (const id of written.reverse()) {
+        const path = componentsDir + '/' + id + '.json';
+        const previous = originals.get(id);
+        await (previous === undefined ? StorageService.delete_file(path) : StorageService.save_text_file(path, previous)).catch(console.error);
+      }
+      throw error;
     }
-
-    await saveDiagramFn(newWs.path, 'default', JSON.stringify(repairedLogical), JSON.stringify(repairedVisual));
-
-
     return newWs;
   } catch (err) {
     console.error('Failed to import workspace:', err);
