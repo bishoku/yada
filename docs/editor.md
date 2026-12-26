@@ -44,11 +44,25 @@ Timeline and sequence controls share English/Turkish domain terminology. Number 
 
 ## Import an existing diagram or trace
 
-On Home, open **Import**. Drop a file, paste text, or enter a shared reference and its PIN if required. For Markdown files with multiple fenced Mermaid blocks, select the block to import. Check the detected format and choose **Preview**. Use **Edit source** to correct the input before saving.
+On Home, open **Import**. Drop a file, paste text, or enter a shared reference and its PIN if required. For Markdown files with multiple fenced Mermaid or PlantUML blocks, select the block to import. Check the detected format and choose **Preview**. Use **Edit source** to correct the input before saving.
 
 **Add to workspace** creates a new diagram. If its name is taken, YADA adds a suffix. If the destination index cannot be read, check folder access or choose another workspace. For a legacy workspace without an index, open the workspace from Home once so YADA can validate the default diagram and rebuild the index. A malformed index needs recovery from a valid copy.
 
 A `.dproj` file or a PNG or SVG with embedded YADA data opens in a new workspace. A workspace export includes the diagram list, individual diagrams and the custom components they use. It also includes the default diagram (or first diagram) as `diagram.json` for older readers. Older single-diagram packages still open.
+
+### PlantUML Sequence
+
+Drop a .puml, .plantuml or .pu file, paste a sequence wrapped in @startuml and @enduml, or select a PlantUML block from Markdown. YADA reads common participant roles, aliases, forward and reverse messages, asynchronous arrows, activations, single-line notes and nested branches. Switch to **Sequence** to inspect lifelines. Choose alternatives and loop counts before saving.
+
+Only a subset of sequence syntax is supported. Styling can differ, and unsupported statements appear in the preview. YADA parses locally and rejects preprocessor directives, including external includes. Save an editable YADA project or export the sequence as Mermaid.
+
+### HTTP Archive (HAR)
+
+Export a recording from the browser network panel, then import the .har file or paste its JSON. Choose a page to replay requests from the browser to each host. Change **Group by** to separate paths on the same host. Request timing bars show overlaps and highlight failures. Measured timing keeps the gaps between visible calls. Presentation mode stretches short recordings.
+
+Static assets are hidden initially. API and analytics filters use request types, paths, response media types and known analytics domains as hints. Failed requests include status 0 and HTTP errors. A HAR captures browser traffic and cannot reveal internal service calls.
+
+YADA excludes credentials in the URL authority, query strings, fragments, headers, cookies and bodies from the generated diagram. The source remains visible in **Edit source** during preview. Check hostnames and paths for sensitive identifiers before sharing.
 
 ### OpenTelemetry and Grafana Tempo
 

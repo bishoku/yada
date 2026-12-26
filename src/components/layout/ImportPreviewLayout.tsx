@@ -4,6 +4,7 @@ import type { DiagramImportResult, ImportFilter, TraceSummary } from '../../adap
 import { ImportDialog } from '../welcome/ImportDialog';
 import { ImportOptions } from './ImportOptions';
 import { StorageService } from '../../services/storage';
+import { prepareHar } from '../../adapters/har';
 import { prepareTrace } from '../../adapters/tempoAdapter';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAppStore } from '../../store/useAppStore';
@@ -65,11 +66,11 @@ export const ImportPreviewLayout: React.FC = () => {
   const prepared = React.useMemo(() => {
     if (!trace || !importRawData || !importAdapterId) return;
     try {
-      return prepareTrace(importRawData);
+      return importAdapterId === 'har' ? prepareHar(importRawData,language) : prepareTrace(importRawData);
     } catch (error) {
       return error instanceof Error ? error : new Error(String(error));
     }
-  }, [importRawData, importAdapterId, trace]);
+  }, [importRawData, importAdapterId, trace, language]);
   const [parseError, setParseError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -303,6 +304,7 @@ export const ImportPreviewLayout: React.FC = () => {
             setFilterAst(null);
             setNodeTypeMappings([]);
             setSimulationMultiplier(1);
+            setSequenceView(false);
             setImportState(id, text);
           }}
         />

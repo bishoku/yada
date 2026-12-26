@@ -30,7 +30,7 @@ The timings are part of the example. YADA simulates the messages you define with
 - **Sketch the architecture.** Drag clients, services, queues and databases onto the canvas. Choose Detail, Card or Icon, apply a style to a selection, or build reusable SVG components in Component Studio.
 - **Define the interaction.** Drag between ports, label each connection and assign a step. Model parallel calls, asynchronous delivery, internal processing and round trips.
 - **Adjust the timing.** Drag a bar to change its delay or resize it to change its duration. Scrub through the timeline, step between messages or slow down playback during a review.
-- **Start from existing work.** Turn [Mermaid diagrams or OpenTelemetry traces](docs/editor.md#import-an-existing-diagram-or-trace) into editable flows. Choose a branch, build a route through a service map, or replay parallel calls at their recorded times.
+- **Start from existing work.** Turn [Mermaid diagrams, PlantUML sequences, OpenTelemetry traces or HAR recordings](docs/editor.md#import-an-existing-diagram-or-trace) into editable flows. Choose a branch, build a route through a service map, or replay parallel calls at their recorded times.
 - **Work together.** Invite teammates to a live collaboration session, or organize diagrams in workspaces stored in [the browser or a local folder](docs/editor.md#local-folders-in-the-browser).
 
 ### Switch views without redrawing

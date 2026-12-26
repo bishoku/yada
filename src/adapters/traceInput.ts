@@ -113,6 +113,10 @@ export function readTraces(raw: string) {
     }
   }
   if (!spans.length) throw new Error('No spans found');
+  return groupSpans(spans);
+}
+
+export function groupSpans(spans: Span[]) {
   const groups = new Map<string, Span[]>();
   const values = new Map<string, Set<string | boolean | number>>();
   for (const span of spans) {

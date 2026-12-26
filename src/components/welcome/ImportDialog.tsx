@@ -110,7 +110,7 @@ export function ImportDialog({ onClose, onProject, source = '', initialFormat = 
               hidden
               type="file"
               ref={input}
-              accept=".dproj,.png,.svg,.mmd,.mermaid,.txt,.md,.json"
+              accept=".dproj,.png,.svg,.mmd,.mermaid,.txt,.md,.json,.har,.puml,.plantuml,.pu"
               onChange={(e) => {
                 void read(e.target.files?.[0]);
                 e.target.value = '';
@@ -143,9 +143,9 @@ export function ImportDialog({ onClose, onProject, source = '', initialFormat = 
               {' · .dproj · '}
               {tr ? 'YADA verisi içeren PNG / SVG' : 'PNG / SVG with YADA data'}
               <br />
-              {'Mermaid · Markdown'}
+              {'Mermaid · PlantUML · Markdown'}
               <br />
-              {'OpenTelemetry · Tempo'}
+              {'OpenTelemetry · Tempo · HAR'}
             </div>
           </>
         ) : (

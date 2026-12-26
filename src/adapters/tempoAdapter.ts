@@ -59,7 +59,11 @@ export function serviceType(name: string) {
   return types.find(([pattern]) => pattern.test(name))?.[1] ?? 'service';
 }
 
-function convert(input: ReturnType<typeof readTraces>, options: ImportFilter = {}): DiagramImportResult {
+export function convertTrace(
+  input: ReturnType<typeof readTraces>,
+  options: ImportFilter = {},
+  browser = false
+): DiagramImportResult {
   const stats = input.metadata.traces!.find((t) => t.id === options.traceId) ?? input.metadata.traces![0];
   const spans = input.groups.get(stats.id)!;
   const byId = new Map(spans.map((s) => [s.id, s]));
@@ -117,11 +121,13 @@ function convert(input: ReturnType<typeof readTraces>, options: ImportFilter = {
     const { peer, protocol, bus, db } = endpoint(s);
     const parent = byId.get(s.parent ?? '');
     if (s.parent && !parent) missing++;
+    const client = browser ? node('Browser', s, 'client') : undefined;
     const own = node(s.service, s);
     const detailed = options.detail === 'detailed';
     const interactions: [string, string, boolean][] = [];
     const infra = options.detail !== 'services';
-    if (peer && infra && !childServices.has(s.id)) {
+    if (client) interactions.push([client, own, false]);
+    else if (peer && infra && !childServices.has(s.id)) {
       const other = node(
         peer,
         s,
@@ -167,7 +173,12 @@ function convert(input: ReturnType<typeof readTraces>, options: ImportFilter = {
           (parent && childServices.get(parent.id) === s.service && endpoint(parent).protocol) ||
           undefined,
         description: (error ? '⚠ ' : '') + s.name + (attempt > 1 ? ' ×' + attempt : ''),
-        properties: { error, attempt, ...(detailed && { events: s.events }) },
+        properties: {
+          error,
+          attempt,
+          ...(browser && { status: s.fields['http.response.status_code'] }),
+          ...(detailed && { events: s.events }),
+        },
       });
       sequences.push({ id, edgeId, stepNumber: group, isAsync, isRoundTrip: !isAsync && sourceId !== targetId });
       timelines[id] = {
@@ -198,7 +209,7 @@ function convert(input: ReturnType<typeof readTraces>, options: ImportFilter = {
 // One parsed document per open preview. No global cache of telemetry.
 export function prepareTrace(raw: string) {
   const input = readTraces(raw);
-  return { metadata: input.metadata, convert: (options?: ImportFilter) => convert(input, options) };
+  return { metadata: input.metadata, convert: (options?: ImportFilter) => convertTrace(input, options) };
 }
 
 export const tempoAdapter: DiagramAdapter = {

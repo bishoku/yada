@@ -28,6 +28,11 @@ export interface ImportFilter {
   nodeTypeMappings?: NodeTypeMappingRule[];
   simulationMultiplier?: number;
   traceId?: string;
+  apiOnly?: boolean;
+  hideStatic?: boolean;
+  hideAnalytics?: boolean;
+  failedOnly?: boolean;
+  groupByHost?: boolean;
   detail?: 'services' | 'infrastructure' | 'detailed';
   context?: boolean;
   timing?: 'measured' | 'presentation';

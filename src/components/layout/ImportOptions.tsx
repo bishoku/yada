@@ -14,6 +14,7 @@ type Props = {
 export function ImportOptions({ adapter, result, options: o, traces, change }: Props) {
   const lang = useAppStore((s) => s.language);
   const tr = lang === 'tr';
+  const har = adapter === 'har';
   const graph = isTopology(adapter);
   const { nodes = [], edges = [] } = result?.logicalData ?? {};
   const names = new Map(nodes.map((n) => [n.id, n.name]));
@@ -29,11 +30,12 @@ export function ImportOptions({ adapter, result, options: o, traces, change }: P
     return (
       <div className="yada-import p-3 space-y-3 text-xs border-b border-slate-200 dark:border-slate-700">
         <label className="block">
-          {tr ? 'İstek izi' : 'Trace'}
+          {har ? (tr ? 'Sayfa' : 'Page') : tr ? 'İstek izi' : 'Trace'}
           <select value={o.traceId ?? traces[0]?.id ?? ''} onChange={(e) => change({ traceId: e.target.value })}>
             {traces.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.name} · {fmt(t.duration)} ms {'·'} {t.count} · {t.id.slice(-8)} {t.errors ? '⚠' : ''}
+                {t.name} · {fmt(t.duration)} ms {'·'} {t.count} {!har && ' · ' + t.id.slice(-8)}{' '}
+                {t.errors ? '⚠' : ''}
               </option>
             ))}
           </select>
@@ -49,26 +51,66 @@ export function ImportOptions({ adapter, result, options: o, traces, change }: P
               <option value="presentation">{tr ? 'Sunum' : 'Presentation'}</option>
             </select>
           </label>
-          <label>
-            {tr ? 'Ayrıntı' : 'Detail'}
-            <select
-              value={o.detail ?? 'infrastructure'}
-              onChange={(e) => change({ detail: e.target.value as ImportFilter['detail'] })}
-            >
-              <option value="services">{tr ? 'Servisler' : 'Services'}</option>
-              <option value="infrastructure">{tr ? 'Altyapı dahil' : 'With infra'}</option>
-              <option value="detailed">{tr ? 'Tüm span’lar' : 'Detailed'}</option>
-            </select>
-          </label>
+          {har ? (
+            <label>
+              {tr ? 'Gruplama' : 'Group by'}
+              <select
+                value={o.groupByHost === false ? 'path' : 'host'}
+                onChange={(e) => change({ groupByHost: e.target.value === 'host' })}
+              >
+                <option value="host">{tr ? 'Alan adı' : 'Domain'}</option>
+                <option value="path">{tr ? 'Alan adı ve yol' : 'Domain and path'}</option>
+              </select>
+            </label>
+          ) : (
+            <label>
+              {tr ? 'Ayrıntı' : 'Detail'}
+              <select
+                value={o.detail ?? 'infrastructure'}
+                onChange={(e) => change({ detail: e.target.value as ImportFilter['detail'] })}
+              >
+                <option value="services">{tr ? 'Servisler' : 'Services'}</option>
+                <option value="infrastructure">{tr ? 'Altyapı dahil' : 'With infra'}</option>
+                <option value="detailed">{tr ? 'Tüm span’lar' : 'Detailed'}</option>
+              </select>
+            </label>
+          )}
         </div>
-        <label className="flex gap-2">
-          <input
-            type="checkbox"
-            checked={o.context !== false}
-            onChange={(e) => change({ context: e.target.checked })}
-          />
-          {tr ? 'Üst çağrıları dahil et' : 'Include parent calls'}
-        </label>
+        {har ? (
+          <>
+            {(
+              [
+                ['apiOnly', tr ? 'Yalnızca API istekleri' : 'API requests only'],
+                ['hideStatic', tr ? 'Statik dosyaları gizle' : 'Hide static assets'],
+                ['hideAnalytics', tr ? 'Analitik trafiğini gizle' : 'Hide analytics'],
+                ['failedOnly', tr ? 'Yalnızca hatalı istekler' : 'Failed requests only'],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key} className="flex gap-2">
+                <input
+                  type="checkbox"
+                  checked={o[key] ?? key === 'hideStatic'}
+                  onChange={(e) => change({ [key]: e.target.checked })}
+                />
+                {label}
+              </label>
+            ))}
+            <p className="leading-5 text-slate-500 dark:text-slate-400">
+              {tr
+                ? 'Başlıklar, çerezler, gövdeler ve sorgu parametreleri kaydedilmez. Paylaşmadan önce URL yollarını kontrol edin.'
+                : 'Headers, cookies, bodies and query parameters are excluded. Review URL paths before sharing.'}
+            </p>
+          </>
+        ) : (
+          <label className="flex gap-2">
+            <input
+              type="checkbox"
+              checked={o.context !== false}
+              onChange={(e) => change({ context: e.target.checked })}
+            />
+            {tr ? 'Üst çağrıları dahil et' : 'Include parent calls'}
+          </label>
+        )}
         {stats && (
           <p>
             {fmt(stats.duration)} ms {'·'} {stats.matched} {tr ? 'eşleşme' : 'matched'} · {stats.errors}{' '}
@@ -82,7 +124,41 @@ export function ImportOptions({ adapter, result, options: o, traces, change }: P
         {stats && stats.matched > 0 && !edges.length && (
           <p>{tr ? 'İç çağrılar için ayrıntılı görünümü seçin.' : 'Select Detailed to see internal spans.'}</p>
         )}
-        {edges.length > 0 && (
+        {har && result && stats && edges.length > 0 && (
+          <details open>
+            <summary className="cursor-pointer font-semibold">{tr ? 'İstek zamanları' : 'Request timing'}</summary>
+            <ol className="max-h-36 overflow-y-auto mt-2 space-y-2 pr-1">
+              {result.logicalData.sequences.map((step) => {
+                const edge = calls.get(step.edgeId)!;
+                const { start, duration } = result.visualData.timelines[step.id].measured!;
+                const scale = 100 / Math.max(stats.duration, 0.001);
+                return (
+                  <li key={step.id}>
+                    <div className="flex justify-between gap-2">
+                      <span className="truncate" title={names.get(edge.targetId) + ' · ' + edge.description}>
+                        {edge.description}
+                      </span>
+                      <span className="shrink-0 tabular-nums">{fmt(duration)} ms</span>
+                    </div>
+                    <div
+                      className="mt-1 rounded-full h-1 bg-slate-200 dark:bg-slate-700 overflow-hidden"
+                      title={'+' + fmt(start) + ' ms'}
+                    >
+                      <div
+                        className={
+                          'h-full min-w-px rounded-full ' +
+                          (edge.properties?.error ? 'bg-red-500' : 'bg-indigo-500')
+                        }
+                        style={{ marginLeft: start * scale + '%', width: duration * scale + '%' }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </details>
+        )}
+        {!har && edges.length > 0 && (
           <details>
             <summary className="cursor-pointer">
               {tr ? 'En uzun çağrılar ve hatalar' : 'Longest calls and errors'}
