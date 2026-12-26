@@ -1,3 +1,6 @@
+import { AppearancePicker } from '../../../features/appearance/AppearancePicker';
+import { appearanceCopy, supportsAppearance } from '../../../features/appearance/nodeAppearance';
+import type { NodeDisplayMode } from '../../../types';
 import { Input } from '../../ui/Field';
 import { useId } from 'react';
 import { colorLabels } from '../../../i18n/domainLabels';
@@ -20,14 +23,14 @@ interface NodePropertiesFormProps {
   connectedHandleIds: Set<string>;
   onSubmit: (
     id: string, name: string, type: string, theme: string,
-    handles?: HandleConfig[], displayMode?: 'default' | 'icon-only',
+    handles?: HandleConfig[], displayMode?: NodeDisplayMode,
     rotation?: number, customStyles?: any,
     properties?: Record<string, unknown>
   ) => void;
   /** Called immediately on every non-handle field change for live canvas preview */
   onPreview: (
     id: string, name: string, type: string, theme: string,
-    displayMode: 'default' | 'icon-only', rotation: number, customStyles: any,
+    displayMode: NodeDisplayMode, rotation: number, customStyles: any,
     properties: Record<string, unknown>
   ) => void;
   onValidationError?: (hasError: boolean) => void;
@@ -94,7 +97,7 @@ export const NodePropertiesForm = forwardRef<NodePropertiesFormRef, NodeProperti
   const [type, setType] = useState(activeNode.type);
   const [theme, setTheme] = useState(activeNode.theme);
   const [handles, setHandles] = useState<HandleConfig[]>([]);
-  const [displayMode, setDisplayMode] = useState<'default' | 'icon-only'>(activeNode.displayMode ?? 'default');
+  const [displayMode, setDisplayMode] = useState<NodeDisplayMode>(activeNode.displayMode ?? 'default');
   const [rotation, setRotation] = useState(activeNode.rotation ?? 0);
   const [customStyles, setCustomStyles] = useState<any>(activeNode.customStyles ?? {});
   const [properties, setProperties] = useState<Record<string, unknown>>(activeNode.properties ?? {});
@@ -113,7 +116,7 @@ export const NodePropertiesForm = forwardRef<NodePropertiesFormRef, NodeProperti
   const [origType, setOrigType] = useState(activeNode.type);
   const [origTheme, setOrigTheme] = useState(activeNode.theme);
   const [origHandles, setOrigHandles] = useState<HandleConfig[]>([]);
-  const [origDisplayMode, setOrigDisplayMode] = useState<'default' | 'icon-only'>(activeNode.displayMode ?? 'default');
+  const [origDisplayMode, setOrigDisplayMode] = useState<NodeDisplayMode>(activeNode.displayMode ?? 'default');
   const [origRotation, setOrigRotation] = useState(activeNode.rotation ?? 0);
   const [origCustomStyles, setOrigCustomStyles] = useState<any>(activeNode.customStyles ?? {});
   const [origProperties, setOrigProperties] = useState<Record<string, unknown>>(activeNode.properties ?? {});
@@ -132,7 +135,7 @@ export const NodePropertiesForm = forwardRef<NodePropertiesFormRef, NodeProperti
   }, [activeNode]);
 
   // Convenience: preview the current field values (except handles)
-  const preview = (overrides?: Partial<{ n: string; t: string; th: string; dm: 'default' | 'icon-only'; r: number; cs: any; props: Record<string, unknown> }>) => {
+  const preview = (overrides?: Partial<{ n: string; t: string; th: string; dm: NodeDisplayMode; r: number; cs: any; props: Record<string, unknown> }>) => {
     const nextName = overrides?.n ?? name;
     // Check if nextName already exists in another node
     const isDup = nodes.some(n => n.id !== activeNode.id && n.name.trim().toLowerCase() === nextName.trim().toLowerCase());
@@ -169,6 +172,20 @@ export const NodePropertiesForm = forwardRef<NodePropertiesFormRef, NodeProperti
        onSubmit, onPreview, nameExists]);
 
   const isSection = activeNode.type === 'section';
+  const canStyle = supportsAppearance(activeNode.type);
+  const locale = lang === 'tr' ? 'tr' : 'en';
+  const appearance = appearanceCopy[locale];
+  const chooseMode = (mode: NodeDisplayMode) => {
+    if (mode === displayMode) return;
+    const styles = { ...customStyles };
+    const nextRotation = mode === origDisplayMode ? origRotation : 0;
+    if (mode === origDisplayMode) styles.borderOnly = origCustomStyles.borderOnly;
+    else if (mode === 'card') delete styles.borderOnly;
+    setDisplayMode(mode);
+    setRotation(nextRotation);
+    setCustomStyles(styles);
+    preview({ dm: mode, r: nextRotation, cs: styles });
+  };
   const tr = (t: string, e: string) => lang === 'tr' ? t : e;
 
   return (
@@ -238,6 +255,11 @@ export const NodePropertiesForm = forwardRef<NodePropertiesFormRef, NodeProperti
         </div>
       )}
 
+      {canStyle && <>
+        <Divider label={appearance.display} />
+        <AppearancePicker language={locale} value={displayMode} onChange={chooseMode} />
+      </>}
+
       {/* Theme color — 4x2 Preset Grid + Custom Color Row */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
@@ -252,9 +274,8 @@ export const NodePropertiesForm = forwardRef<NodePropertiesFormRef, NodeProperti
               onClick={() => {
                 setTheme(c);
                 const s = { ...customStyles };
-                delete s.iconColor;
+                // Keep authored logo and border overrides when changing the palette.
                 delete s.backgroundColor;
-                delete s.borderColor;
                 setCustomStyles(s);
                 preview({ th: c, cs: s });
               }}
@@ -288,9 +309,7 @@ export const NodePropertiesForm = forwardRef<NodePropertiesFormRef, NodeProperti
                   const val = e.target.value;
                   setTheme(val);
                   const s = { ...customStyles };
-                  delete s.iconColor;
                   delete s.backgroundColor;
-                  delete s.borderColor;
                   setCustomStyles(s);
                   preview({ th: val, cs: s });
                 }}
@@ -299,23 +318,25 @@ export const NodePropertiesForm = forwardRef<NodePropertiesFormRef, NodeProperti
             </div>
           </div>
         </div>
-        {!isSection && (
-          <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800/60 mt-0.5">
-            <Label>{message(lang, "NodePropertiesForm.borderOnly")}</Label>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input
-                type="checkbox"
-                checked={customStyles.borderOnly !== false}
-                onChange={(e) => {
-                  const isChecked = e.target.checked;
-                  const s = { ...customStyles, borderOnly: isChecked };
-                  setCustomStyles(s);
-                  preview({ cs: s });
-                }}
-                className="sr-only peer"
-              />
-              <div className="w-8 h-4 bg-slate-200 dark:bg-slate-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-indigo-600" />
-            </label>
+        {canStyle && displayMode !== 'icon-only' && (
+          <div className="flex flex-col gap-1">
+            <Label>{appearance.surface}</Label>
+            <div className="flex gap-1" role="group" aria-label={appearance.surface}>
+              {(['neutral', 'outline', 'filled'] as const).map(surface => {
+                if (surface === 'neutral' && displayMode !== 'card') return null;
+                const current = customStyles.borderOnly === false ? 'filled'
+                  : displayMode === 'card' && customStyles.borderOnly === undefined ? 'neutral' : 'outline';
+                return <button type="button" key={surface} aria-pressed={surface === current}
+                  className="flex-1 rounded-lg bg-slate-100 dark:bg-slate-800 py-2 text-xs font-semibold cursor-pointer aria-pressed:bg-indigo-600 aria-pressed:text-white"
+                  onClick={() => {
+                    const styles = { ...customStyles };
+                    if (surface === 'neutral') delete styles.borderOnly;
+                    else styles.borderOnly = surface === 'outline';
+                    setCustomStyles(styles);
+                    preview({ cs: styles });
+                  }}>{appearance[surface]}</button>;
+              })}
+            </div>
           </div>
         )}
       </div>
@@ -626,32 +647,7 @@ export const NodePropertiesForm = forwardRef<NodePropertiesFormRef, NodeProperti
         </div>
       )}
 
-      <Divider />
-
-      {/* Display mode + Rotation — side by side */}
-      {!isSection && (
-        <div className="grid grid-cols-2 gap-2">
-          {/* Display mode */}
-          <div className="flex flex-col gap-1">
-            <Label>{message(lang, "NodePropertiesForm.display")}</Label>
-            <div className="flex bg-slate-100 dark:bg-slate-900 rounded-lg p-0.5">
-              {(['default', 'icon-only'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  onClick={() => { setDisplayMode(mode); preview({ dm: mode }); }}
-                  className={`flex-1 py-1 text-xs rounded-md font-semibold transition-colors leading-none ${
-                    displayMode === mode
-                      ? 'bg-white dark:bg-slate-800 shadow-sm text-indigo-600 dark:text-indigo-400'
-                      : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
-                  }`}
-                >
-                  {mode === 'default' ? message(lang, "NodePropertiesForm.full") : message(lang, "NodePropertiesForm.icon")}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Orientation */}
+      {canStyle && displayMode === 'default' && (
           <div className="flex flex-col gap-1">
             <Label>{message(lang, "NodePropertiesForm.orient")}</Label>
             <div className="flex bg-slate-100 dark:bg-slate-900 rounded-lg p-0.5">
@@ -679,7 +675,6 @@ export const NodePropertiesForm = forwardRef<NodePropertiesFormRef, NodeProperti
               ))}
             </div>
           </div>
-        </div>
       )}
 
       {/* Icon-only Label Position (when displayMode === 'icon-only') */}
@@ -721,13 +716,6 @@ export const NodePropertiesForm = forwardRef<NodePropertiesFormRef, NodeProperti
 
 
 
-      {/* Key-Value Attributes Editor */}
-      <KeyValueEditor
-        properties={properties}
-        onChange={(next) => { setProperties(next); preview({ props: next }); }}
-        language={lang}
-      />
-
       {/* Advanced Customization (Collapsible Devicon Selector) */}
       {!isSection && (
         <DeviconSelector
@@ -739,9 +727,15 @@ export const NodePropertiesForm = forwardRef<NodePropertiesFormRef, NodeProperti
         />
       )}
 
+      <details className="mt-1 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+        <summary className="cursor-pointer text-xs font-semibold">{appearance.advanced}</summary>
+      {/* Key-Value Attributes Editor */}
+      <KeyValueEditor
+        properties={properties}
+        onChange={(next) => { setProperties(next); preview({ props: next }); }}
+        language={lang}
+      />
 
-      {/* Connection points editor */}
-      <Divider />
       <ConnectionPointsEditor
         nodeId={activeNode.id}
         nodeName={name}
@@ -752,6 +746,7 @@ export const NodePropertiesForm = forwardRef<NodePropertiesFormRef, NodeProperti
         isVertical={rotation === 90}
       />
 
+      </details>
     </div>
   );
 });

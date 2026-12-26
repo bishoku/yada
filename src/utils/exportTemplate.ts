@@ -202,6 +202,11 @@ ${portableUiFontsCss}
       box-shadow: 0 0 15px rgba(99, 102, 241, 0.25);
       scale: 1.02;
     }
+    .node-card.tile { flex-direction: column; justify-content: center; padding: 8px; border-width: 1px; }
+    .node-card.tile .node-icon-box, .node-card.tile .node-icon-box svg {
+      width: 28px; height: 28px; border: none; background: transparent;
+    }
+    .node-card.tile .node-name { max-width: 100%; font-size: 14px; color: inherit; }
     /* Icon-only mode: no background, just the icon */
     .node-card.icon-only {
       background: transparent !important;
@@ -980,7 +985,17 @@ ${portableUiFontsCss}
         card.style.top = absPos.y + 'px';
         card.style.width = absPos.width + 'px';
         card.style.height = absPos.height + 'px';
-        if (displayMode !== 'icon-only') {
+        if (displayMode === 'card') {
+          card.classList.add('tile');
+          const style = visual.customStyles || {};
+          const accent = style.backgroundColor || (theme.startsWith('#') ? theme : themeColor);
+          if (style.borderColor || style.borderOnly) card.style.borderColor = style.borderColor || accent;
+          if (style.borderOnly === false) {
+            card.style.backgroundColor = accent;
+            const rgb = parseInt(accent.slice(1), 16);
+            card.style.color = (299 * (rgb >> 16) + 587 * ((rgb >> 8) & 255) + 114 * (rgb & 255)) > 165000 ? '#0f172a' : '#ffffff';
+          }
+        } else if (displayMode !== 'icon-only') {
           card.style.borderColor = themeColor + '99'; // themed border with opacity
         }
 
@@ -994,13 +1009,20 @@ ${portableUiFontsCss}
           iconDiv.innerHTML = iconSvg;
           // Apply theme color to svg stroke
           const svgEl = iconDiv.querySelector('svg');
-          if (svgEl) svgEl.style.color = themeColor;
+          if (svgEl) svgEl.style.color = displayMode === 'card'
+            ? visual.customStyles?.iconColor || card.style.color || (theme.startsWith('#') ? theme : themeColor)
+            : themeColor;
         }
 
         card.appendChild(iconDiv);
 
         // Only show label in default mode
-        if (displayMode !== 'icon-only') {
+        if (displayMode === 'card') {
+          const title = document.createElement('div');
+          title.className = 'node-name';
+          title.textContent = node.name;
+          card.appendChild(title);
+        } else if (displayMode !== 'icon-only') {
           const infoDiv = document.createElement('div');
           infoDiv.className = 'node-info';
           const visualNode = initialData.visualData?.layoutNodes?.[node.id];

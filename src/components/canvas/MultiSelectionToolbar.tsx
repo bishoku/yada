@@ -1,3 +1,5 @@
+import { AppearancePicker } from '../../features/appearance/AppearancePicker';
+import { appearanceCopy, supportsAppearance } from '../../features/appearance/nodeAppearance';
 import { message } from '../../i18n/messages';
 import React, { memo } from 'react';
 import {
@@ -9,7 +11,7 @@ import {
   AlignEndVertical,
   AlignHorizontalDistributeCenter,
   AlignVerticalDistributeCenter,
-  BoxSelect,
+  BoxSelect, ClipboardPaste,
   Trash2,
 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
@@ -29,6 +31,15 @@ export const MultiSelectionToolbar: React.FC<MultiSelectionToolbarProps> = memo(
   const packNodesIntoSection = useAppStore((s) => s.packNodesIntoSection);
   const deleteSelectedNodes = useAppStore((s) => s.deleteSelectedNodes);
 
+  const apply = useAppStore(s => s.applyNodeAppearance);
+  const clipboard = useAppStore(s => s.styleClipboard);
+  const selectedModes = useAppStore(s => {
+    if (selectedNodeIds.length < 2) return '';
+    const ids = new Set(selectedNodeIds);
+    const values = new Set(s.logicalData.nodes.filter(n => ids.has(n.id) && supportsAppearance(n.type))
+      .map(n => s.visualData.layoutNodes[n.id]?.displayMode ?? 'default'));
+    return values.size > 1 ? 'mixed' : values.values().next().value ?? '';
+  });
   if (selectedNodeIds.length < 2) return null;
 
   const count = selectedNodeIds.length;
@@ -69,6 +80,14 @@ export const MultiSelectionToolbar: React.FC<MultiSelectionToolbarProps> = memo(
       </span>
 
       <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
+
+      {selectedModes && <>
+        <AppearancePicker compact language={language} value={selectedModes === 'mixed' ? undefined : selectedModes}
+          onChange={mode => apply(selectedNodeIds, mode)} />
+        {clipboard && <button type="button" className="p-1.5 cursor-pointer" title={appearanceCopy[language].paste}
+          aria-label={appearanceCopy[language].paste} onClick={() => apply(selectedNodeIds, clipboard)}><ClipboardPaste size={16} /></button>}
+        <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5" />
+      </>}
 
       {/* Horizontal Alignments */}
       <button

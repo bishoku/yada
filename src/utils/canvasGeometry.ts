@@ -1,3 +1,4 @@
+import { cardSize } from '../features/appearance/nodeAppearance';
 import type { LogicalDiagram, VisualDiagram } from '../types';
 type Position = { x: number; y: number; width: number; height: number };
 const revisions = new WeakMap<LogicalDiagram, WeakMap<VisualDiagram, ReturnType<typeof buildGeometry>>>();
@@ -30,7 +31,7 @@ function buildGeometry(logical: LogicalDiagram, visual: VisualDiagram) {
     const cached = positions.get(id);
     if (cached) return cached;
     const vis = visual.layoutNodes[id] ?? { x: 0, y: 0, width: 224, height: 52 };
-    const local = { x: vis.x, y: vis.y, width: vis.width || 224, height: vis.height || 52 };
+    const local = { x: vis.x, y: vis.y, width: vis.width || (vis.displayMode === 'card' ? cardSize.width : 224), height: vis.height || (vis.displayMode === 'card' ? cardSize.height : 52) };
     // Deterministic fallback for malformed parent cycles, which previously overflowed recursion.
     if (visiting.has(id)) return local;
     visiting.add(id);

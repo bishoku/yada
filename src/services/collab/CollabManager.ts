@@ -462,12 +462,22 @@ class CollabManagerService {
         break;
       }
 
+      case 'SYNC_DEFAULT_DISPLAY': {
+        useAppStore.setState(({ visualData }) => ({
+          visualData: { ...visualData, canvas: { ...visualData.canvas, defaultDisplayMode: msg.mode } }, isDirty: true,
+        }));
+        break;
+      }
       case 'SYNC_NODE_UPDATE': {
         useAppStore.setState((state) => {
-          const nodes = state.logicalData.nodes.map((n) => (n.id === msg.id ? { ...n, ...msg.updates } : n));
+          const { name, type, properties, ...visualUpdates } = msg.updates;
+          const nodes = state.logicalData.nodes.map(n => n.id !== msg.id ? n : {
+            ...n, ...(name !== undefined && { name }), ...(type !== undefined && { type }),
+            ...(properties !== undefined && { properties }),
+          });
           const currentVisual = state.visualData.layoutNodes[msg.id];
           const layoutNodes = currentVisual
-            ? { ...state.visualData.layoutNodes, [msg.id]: { ...currentVisual, ...msg.updates } }
+            ? { ...state.visualData.layoutNodes, [msg.id]: { ...currentVisual, ...visualUpdates } }
             : state.visualData.layoutNodes;
           return {
             logicalData: { ...state.logicalData, nodes },

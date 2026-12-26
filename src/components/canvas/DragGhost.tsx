@@ -1,3 +1,4 @@
+import { dropSize } from '../../features/appearance/nodeAppearance';
 import React, { useEffect, useRef, useState } from 'react';
 import { useViewport } from '@xyflow/react';
 import { useAppStore } from '../../store/useAppStore';
@@ -7,6 +8,7 @@ interface DragGhostProps {
 }
 
 export const DragGhost: React.FC<DragGhostProps> = ({ canvasRef }) => {
+  const mode = useAppStore(state => state.visualData.canvas.defaultDisplayMode);
   const pendingDrop = useAppStore((state) => state.pendingDrop);
   const { x: vpX, y: vpY, zoom } = useViewport();
 
@@ -44,8 +46,7 @@ export const DragGhost: React.FC<DragGhostProps> = ({ canvasRef }) => {
   if (!pendingDrop || !canvasPos) return null;
 
   const isSection = pendingDrop.type === 'section';
-  const nodeW = isSection ? 400 : 224;
-  const nodeH = isSection ? 300 : 52;
+  const { width: nodeW, height: nodeH } = dropSize(pendingDrop.type, mode);
 
   // Convert canvas-pixel mouse position to flow coordinate
   const flowX = (canvasPos.x - vpX) / zoom;

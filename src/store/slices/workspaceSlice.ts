@@ -1,3 +1,5 @@
+import { applyTheme, isAppTheme } from '../../utils/themeUtils';
+import { FolderError } from '../../services/storage/folderAccess';
 import { workspaceCopy } from '../../i18n/workspaceCopy';
 import { ensureSavedForNavigation, saveCurrentDiagram } from '../../services/saveCoordinator';
 import { simulationClock } from '../simulationClock';
@@ -11,20 +13,6 @@ import { migrateToSchemaV2 } from '../../utils/schemaMigration';
 import { encryptCredential, decryptCredential } from '../../services/ai/cryptoVault';
 
 let latestDiagramLoad = 0;
-
-const applyTheme = (theme: Theme) => {
-  // Remove custom theme classes first
-  document.documentElement.classList.remove('theme-nord', 'theme-dracula', 'theme-synthwave', 'theme-retro');
-
-  if (theme === 'light') {
-    document.documentElement.classList.remove('dark');
-  } else {
-    document.documentElement.classList.add('dark');
-    if (theme !== 'dark') {
-      document.documentElement.classList.add(`theme-${theme}`);
-    }
-  }
-};
 
 export interface WorkspaceSlice {
   currentWorkspace: WorkspaceMeta | null;
@@ -68,7 +56,7 @@ export interface WorkspaceSlice {
   setCreateDiagramModalOpen: (open: boolean) => void;
   createWorkspace: (name: string, description: string) => Promise<WorkspaceMeta>;
   loadWorkspace: (path: string) => Promise<WorkspaceMeta>;
-  fetchRecentWorkspaces: () => Promise<void>;
+  fetchRecentWorkspaces: (reportFailure?: boolean) => Promise<void>;
   saveWorkspaceDetails: (name: string, description: string) => Promise<void>;
   changeLanguage: (lang: Language) => Promise<void>;
   changeTheme: (theme: Theme) => Promise<void>;
@@ -302,6 +290,7 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
       } else if (diag.visual) {
          visualData = {
           canvas: {
+            ...diag.visual.canvas,
             zoom: diag.visual.canvas?.zoom ?? 1,
             pan: {
               x: diag.visual.canvas?.pan?.x ?? 0,
@@ -389,7 +378,9 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
       const defaultDiagram = { id: 'default', name: workspaceCopy[get().language].newDiagram, updatedAt: new Date().toISOString() };
       try {
         await StorageService.save_text_file(`${ws.path}/diagrams/index.json`, JSON.stringify({ diagrams: [defaultDiagram] }));
-      } catch (e) {}
+      } catch (e) {
+        if (StorageService.getLocalFolder()) throw e;
+      }
 
       set({
         currentWorkspace: ws,
@@ -409,11 +400,17 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
         rightSidebarOpen: false,
         timelineOpen: false
       });
-      await get().fetchRecentWorkspaces();
-      await get().loadLibrary();
+      if (StorageService.getLocalFolder()) {
+        // A slow directory listing must not delay insertion of the starter diagram.
+        void get().fetchRecentWorkspaces();
+        void get().loadLibrary();
+      } else {
+        await get().fetchRecentWorkspaces();
+        await get().loadLibrary();
+      }
       return ws;
     } catch (err) {
-      console.error('Error creating workspace:', err);
+      if (!(err instanceof FolderError && err.code === 'exists')) console.error('Error creating workspace:', err);
       throw err;
     }
   },
@@ -432,6 +429,9 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
         const indexStr = await StorageService.read_text_file(`${path}/diagrams/index.json`);
         diagrams = JSON.parse(indexStr).diagrams || [];
       } catch (e) {
+        // Only a missing index signals a legacy folder. Never replace an
+        // existing index on a timeout, permission failure or invalid JSON.
+        if (StorageService.getLocalFolder() && !(e instanceof DOMException && e.name === 'NotFoundError')) throw e;
         // Fallback for old workspaces
         diagrams = [{ id: 'default', name: 'Default Diagram', updatedAt: ws.createdAt || new Date().toISOString() }];
         try {
@@ -463,12 +463,14 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
       throw err;
     }
   },
-  fetchRecentWorkspaces: async () => {
+  fetchRecentWorkspaces: async (reportFailure = false) => {
+    const folder = StorageService.getLocalFolder();
     try {
       const resJson = await StorageService.get_recent_workspaces();
       const list: WorkspaceMeta[] = JSON.parse(resJson);
-      set({ recentWorkspaces: list });
+      if (folder === StorageService.getLocalFolder()) set({ recentWorkspaces: list });
     } catch (err) {
+      if (reportFailure) throw err;
       console.error('Error fetching recent workspaces:', err);
     }
   },
@@ -540,7 +542,7 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
         finalLang = prefObj.language;
       }
 
-      let finalTheme: Theme = ['dark', 'light', 'nord', 'dracula', 'synthwave', 'retro'].includes(prefObj.theme)
+      let finalTheme: Theme = isAppTheme(prefObj.theme)
         ? prefObj.theme
         : 'light';
 
@@ -557,8 +559,8 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
         window.location.href.includes('mode=modal') ||
         window.location.href.includes('embed=true');
 
-      if (paramTheme && ['dark', 'light', 'nord', 'dracula', 'synthwave', 'retro'].includes(paramTheme)) {
-        finalTheme = paramTheme as Theme;
+      if (isAppTheme(paramTheme)) {
+        finalTheme = paramTheme;
       } else if (isEmbedOrModal && !paramTheme) {
         finalTheme = 'light';
       }

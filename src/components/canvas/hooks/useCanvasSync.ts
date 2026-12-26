@@ -4,7 +4,7 @@ import { useAppStore } from '../../../store/useAppStore';
 import { toRfNode } from './utils';
 import { getNodeDepth } from './sectionHierarchyUtils';
 
-const buildRfNodesFromState = (logicalData: any, visualData: any): Node[] => {
+export const buildRfNodesFromState = (logicalData: any, visualData: any): Node[] => {
   const logicalNodes = logicalData.nodes || [];
 
   // Sort logical nodes topologically by depth ascending so parent nodes always precede child nodes
@@ -41,7 +41,7 @@ const buildRfNodesFromState = (logicalData: any, visualData: any): Node[] => {
   return all;
 };
 
-const buildRfEdgesFromState = (logicalData: any, visualData: any): Edge[] => {
+export const buildRfEdgesFromState = (logicalData: any, visualData: any): Edge[] => {
   const nodeMap = new Map<string, any>((logicalData.nodes || []).map((n: any) => [n.id, n]));
   const validEdges = (logicalData.edges || []).filter((le: any) => {
     const src = nodeMap.get(le.sourceId);

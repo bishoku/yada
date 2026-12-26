@@ -22,6 +22,7 @@ export type CollabMessage =
   | { type: 'SYNC_NODE_DRAG'; id: string; x: number; y: number; senderId: string }
   | { type: 'SYNC_NODE_DROP'; id: string; x: number; y: number; senderId: string }
   | { type: 'SYNC_NODE_DIMENSIONS'; id: string; width: number; height: number; senderId: string }
+  | { type: 'SYNC_DEFAULT_DISPLAY'; mode: NonNullable<VisualNode['displayMode']>; senderId: string }
   | { type: 'SYNC_NODE_ADD'; logical: LogicalNode; visual: VisualNode; senderId: string }
   | { type: 'SYNC_NODE_DELETE'; id: string; senderId: string }
   | { type: 'SYNC_NODE_UPDATE'; id: string; updates: Record<string, any>; senderId: string }

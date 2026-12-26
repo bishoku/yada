@@ -1,7 +1,10 @@
 import { experienceCopy } from '../../../i18n/experienceCopy';
+import { useHomeExample } from '../../../features/onboarding/useHomeExample';
 import { insertStarterDiagram } from '../../../features/onboarding/insertStarterDiagram';
 import { message } from '../../../i18n/messages';
-import { useState, useEffect, useRef } from 'react';
+import { useFolderAccess } from './useFolderAccess';
+import { FolderError } from '../../../services/storage/folderAccess';
+import { useState, useRef } from 'react';
 import { useAppStore } from '../../../store/useAppStore';
 import { isTauri, StorageService } from '../../../services/storage';
 import type { ImportConflict, ConflictResolution } from '../../../utils/workspaceZip';
@@ -19,6 +22,7 @@ export const useWelcome = () => {
   const theme = useAppStore((s) => s.theme);
   const changeLanguage = useAppStore((s) => s.changeLanguage);
   const changeTheme = useAppStore((s) => s.changeTheme);
+  const homeExample = useHomeExample(language, theme);
   const googleUser = useAppStore((s) => s.googleUser);
 
   const t = translations[language];
@@ -39,31 +43,21 @@ export const useWelcome = () => {
   const [workspaceToDelete, setWorkspaceToDelete] = useState<WorkspaceMeta | null>(null);
   const [workspaceToRename, setWorkspaceToRename] = useState<WorkspaceMeta | null>(null);
   const [renameName, setRenameName] = useState('');
-  const [needsPermission, setNeedsPermission] = useState(false);
+  const folder = useFolderAccess();
+  const [creating, setCreating] = useState<'blank' | 'example' | null>(null);
   const [importConflicts, setImportConflicts] = useState<ImportConflict[]>([]);
 
-  useEffect(() => {
-    const checkPerm = async () => {
-      if (!isTauri() && StorageService.getMode() === 'fs-access') {
-        const state = await StorageService.checkLocalFolderPermission();
-        if (state === 'prompt') {
-          setNeedsPermission(true);
-        } else {
-          setNeedsPermission(false);
-          fetchRecentWorkspaces();
-        }
-      } else {
-        fetchRecentWorkspaces();
-      }
-    };
-    checkPerm();
-  }, [fetchRecentWorkspaces]);
-
   const handleGrantPermission = async () => {
-    const granted = await StorageService.requestLocalFolderPermission();
-    if (granted) {
-      setNeedsPermission(false);
-      await fetchRecentWorkspaces();
+    setLoading(true);
+    setError(null);
+    try {
+      await folder.authorize();
+      await folder.refresh();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      setError(folder.describe(error, experienceCopy[language].folderFailed));
+    } finally {
+      setLoading(false);
     }
   };
   const [conflictResolver, setConflictResolver] = useState<{
@@ -103,6 +97,10 @@ export const useWelcome = () => {
 
   const handleImport = async () => {
     try {
+      if (StorageService.getLocalFolder()) {
+        setLoading(true);
+        try { await folder.authorize(); } finally { setLoading(false); }
+      }
       if (isTauri()) {
         const { open } = await import('@tauri-apps/plugin-dialog');
         const { readFile } = await import('@tauri-apps/plugin-fs');
@@ -200,7 +198,7 @@ export const useWelcome = () => {
         return;
       }
     } catch (err: any) {
-      setError(err.message || err.toString());
+      if (err.name !== 'AbortError') setError(folder.describe(err, err.message || err.toString()));
       setLoading(false);
     }
   };
@@ -284,23 +282,37 @@ export const useWelcome = () => {
     }
   };
 
-  useEffect(() => {
-    fetchRecentWorkspaces();
-  }, []);
-
-  const create = async (workspaceName: string, workspaceDescription: string, example = false) => {
+  const create = async (workspaceName: string, workspaceDescription: string, quick?: 'blank' | 'example') => {
     if (creationPending.current) return;
     creationPending.current = true;
-    setLoading(true); setError(null);
+    setCreating(quick ?? null);
+    setLoading(true);
+    setError(null);
     const copy = experienceCopy[language];
     try {
-      await createWorkspace(workspaceName, workspaceDescription);
-      if (example && !insertStarterDiagram()) useAppStore.getState().openAlert({ title: message(language, "TopBar.error"), message: copy.exampleFailed });
+      await folder.authorize();
+      let next = workspaceName;
+      let count = 2;
+      const taken = new Set(useAppStore.getState().recentWorkspaces.map(ws => ws.name));
+      for (;;) {
+        while (quick && taken.has(next)) next = `${workspaceName} ${count++}`;
+        try {
+          await createWorkspace(next, workspaceDescription);
+          break;
+        } catch (error) {
+          // The scan may be stale, or the workspace may have been renamed.
+          if (!quick || !(error instanceof FolderError) || error.code !== 'exists') throw error;
+          taken.add(next);
+        }
+      }
+      if (quick === 'example' && !insertStarterDiagram(homeExample.diagram ?? undefined)) useAppStore.getState().openAlert({ title: message(language, "TopBar.error"), message: copy.exampleFailed });
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       console.error('Workspace creation failed:', err);
-      setError(copy.createFailed);
+      setError(folder.describe(err, copy.createFailed));
+      if (StorageService.getLocalFolder()) void folder.refresh();
       if (useAppStore.getState().currentWorkspace) useAppStore.getState().openAlert({ title: message(language, "TopBar.error"), message: copy.createFailed });
-    } finally { creationPending.current = false; setLoading(false); }
+    } finally { creationPending.current = false; setCreating(null); setLoading(false); }
   };
 
   const handleCreate = async (event: React.FormEvent) => {
@@ -310,19 +322,21 @@ export const useWelcome = () => {
   };
   const handleQuickStart = async (example = false) => {
     const copy = experienceCopy[language];
-    const base = example ? copy.exampleWorkspaceName : copy.newWorkspaceName;
-    let next = base as string, count = 2;
-    while (recentWorkspaces.some(workspace => workspace.name === next)) next = `${base} ${count++}`;
-    await create(next,'',example);
+    if (example && !homeExample.diagram) return;
+    const base = example ? (homeExample.checkoutSelected ? copy.checkout : copy.exampleWorkspaceName) : copy.newWorkspaceName;
+    await create(base, '', example ? 'example' : 'blank');
   };
 
   const handleLoadRecent = async (wsPath: string) => {
     setLoading(true);
     setError(null);
     try {
+      await folder.authorize();
       await loadWorkspace(wsPath);
     } catch (err: any) {
-      setError(`${t.workspaceLoadError} ${err}`);
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setError(folder.describe(err, `${t.workspaceLoadError} ${err}`));
+      if (StorageService.getLocalFolder()) void folder.refresh();
     } finally {
       setLoading(false);
     }
@@ -334,7 +348,7 @@ export const useWelcome = () => {
   };
 
   return {
-    recentWorkspaces,
+    homeExample, recentWorkspaces,
     createWorkspace,
     loadWorkspace,
     deleteWorkspace,
@@ -377,7 +391,8 @@ export const useWelcome = () => {
     handleQuickStart,
     handleLoadRecent,
     onGoogleSignIn,
-    needsPermission,
+    folder,
+    creating,
     handleGrantPermission,
     handleResolveConflicts,
     handleCancelConflicts,

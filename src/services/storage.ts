@@ -2,6 +2,7 @@ import { deferredDriver } from './storage/deferredDriver';
 import { IStorageDriver, StorageMode } from './storage/types';
 import { LocalStorageDriver } from './storage/drivers/LocalStorageDriver';
 import { FileSystemAccessDriver } from './storage/drivers/FileSystemAccessDriver';
+import { FolderError } from './storage/folderAccess';
 import { IDBHandleService } from './storage/idbHandle';
 
 import { isForge } from './forgeBridge';
@@ -56,11 +57,32 @@ class StorageManager implements IStorageDriver {
     }
   }
 
+  public getLocalFolder() {
+    return this.activeDriver instanceof FileSystemAccessDriver ? this.activeDriver : null;
+  }
+
   public getMode(): StorageMode {
     return this.mode;
   }
 
-  public async setStorageMode(newMode: StorageMode): Promise<boolean> {
+  // Called directly from a user click, separately from the native picker.
+  public async connectDirectory(handle: FileSystemDirectoryHandle, knownId?: string): Promise<void> {
+    const driver = new FileSystemAccessDriver(handle);
+    if (!await driver.requestPermission()) throw new FolderError('permission');
+    try {
+      driver.directoryId = await IDBHandleService.saveDirectoryHandle(handle, knownId);
+      localStorage.setItem(STORAGE_MODE_KEY, 'fs-access');
+    } catch (cause) {
+      // The native grant is valid even if the browser cannot persist it.
+      // Keep the last durable selection intact and expose the temporary state.
+      console.warn('[Storage] Using selected folder for this session only', cause);
+      driver.sessionOnly = true;
+    }
+    this.activeDriver = driver;
+    this.mode = 'fs-access';
+  }
+
+  public async setStorageMode(newMode: Exclude<StorageMode, 'fs-access'>): Promise<boolean> {
     if (isTauri()) {
       if (newMode === 'icloud-drive' || newMode === 'tauri') {
         const { invoke } = await import('@tauri-apps/api/core');
@@ -74,25 +96,10 @@ class StorageManager implements IStorageDriver {
       return false;
     }
 
-    if (newMode === 'fs-access') {
-      const handle = await FileSystemAccessDriver.selectDirectory();
-      if (handle) {
-        this.activeDriver = new FileSystemAccessDriver(handle);
-        this.mode = 'fs-access';
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem(STORAGE_MODE_KEY, 'fs-access');
-        }
-        return true;
-      }
-      return false; // User cancelled
-    } else {
-      this.activeDriver = new LocalStorageDriver();
-      this.mode = 'localstorage';
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(STORAGE_MODE_KEY, 'localstorage');
-      }
-      return true;
-    }
+    if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_MODE_KEY, 'localstorage');
+    this.activeDriver = new LocalStorageDriver();
+    this.mode = 'localstorage';
+    return true;
   }
 
   public async disconnectLocalFolder(): Promise<void> {

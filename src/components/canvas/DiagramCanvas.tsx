@@ -1,3 +1,4 @@
+import type { NodeDisplayMode } from '../../types';
 import { persistViewport } from './hooks/persistViewport';
 import { CanvasStart } from './CanvasStart';
 import { flowAria } from '../../i18n/flowAria';
@@ -141,6 +142,11 @@ const FlowWrapper: React.FC = () => {
   const closeMenu = useCallback(() => setMenu(null), []);
 
   const handleCancelActiveEdge = useCallback(() => {
+    if (useAppStore.getState().activeNodeProperties) {
+      window.dispatchEvent(new Event('properties:cancelPreview'));
+      clearActiveProperties();
+      return;
+    }
     const current = useAppStore.getState().activeEdgeProperties;
     if (current?.isNew) {
       deleteEdge(current.id);
@@ -927,7 +933,7 @@ const FlowWrapper: React.FC = () => {
 
 
   // Callback from Node properties to update local React Flow view state immediately
-  const handleApplyNodeProperties = useCallback((id: string, name: string, type: string, themeColor: string, handles?: any[], displayMode?: 'default' | 'icon-only', rotation?: number, customStyles?: any, properties?: Record<string, unknown>, skipHistory?: boolean) => {
+  const handleApplyNodeProperties = useCallback((id: string, name: string, type: string, themeColor: string, handles?: any[], displayMode?: NodeDisplayMode, rotation?: number, customStyles?: any, properties?: Record<string, unknown>, skipHistory?: boolean) => {
     if (!skipHistory) pushToHistory();
 
     let handlesToSave: any[] | undefined = undefined;

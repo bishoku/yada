@@ -1,4 +1,5 @@
 import { IStorageDriver, StorageMode } from '../types';
+import { folderCall, FolderError } from '../folderAccess';
 import { IDBHandleService } from '../idbHandle';
 
 const PREFERENCES_FILE = 'preferences.json';
@@ -7,6 +8,9 @@ const GLOBAL_COMPONENTS_DIR = 'components';
 const generateId = () => Math.random().toString(36).substring(2, 9);
 
 export class FileSystemAccessDriver implements IStorageDriver {
+  public directoryId?: string;
+  public sessionOnly = false;
+  private grantedUntil = 0;
   private rootHandle: FileSystemDirectoryHandle | null = null;
 
   constructor(handle?: FileSystemDirectoryHandle) {
@@ -21,6 +25,7 @@ export class FileSystemAccessDriver implements IStorageDriver {
 
   public setRootHandle(handle: FileSystemDirectoryHandle) {
     this.rootHandle = handle;
+    this.grantedUntil = 0;
   }
 
   public getRootHandle(): FileSystemDirectoryHandle | null {
@@ -36,10 +41,9 @@ export class FileSystemAccessDriver implements IStorageDriver {
       throw new Error('File System Access API is not supported in this browser');
     }
     try {
-      const handle = await (window as any).showDirectoryPicker({
-        mode: 'readwrite'
-      });
-      await IDBHandleService.saveDirectoryHandle(handle);
+      const handle = await folderCall<FileSystemDirectoryHandle>((window as any).showDirectoryPicker({
+        mode: 'read'
+      }), 90_000, 'directory picker');
       return handle;
     } catch (err: any) {
       if (err.name === 'AbortError') return null; // User cancelled
@@ -47,69 +51,57 @@ export class FileSystemAccessDriver implements IStorageDriver {
     }
   }
 
+  private async restoreHandle() {
+    const [saved] = await folderCall(IDBHandleService.listDirectories(), 10_000, 'restore handle');
+    if (saved && !this.rootHandle) {
+      this.rootHandle = saved.handle;
+      this.directoryId = saved.id;
+    }
+  }
+
   public async checkPermission(): Promise<'granted' | 'prompt' | 'denied' | 'no-handle'> {
     if (!this.rootHandle) {
-      this.rootHandle = await IDBHandleService.getDirectoryHandle();
+      await this.restoreHandle();
     }
     if (!this.rootHandle) return 'no-handle';
 
+    // Avoid repeating a stalled permission query immediately after the user
+    // granted access. The browser checks actual access on every file operation.
+    if (Date.now() < this.grantedUntil) return 'granted';
     if ('queryPermission' in this.rootHandle) {
-      return await (this.rootHandle as any).queryPermission({ mode: 'readwrite' });
+      return folderCall<PermissionState>((this.rootHandle as any).queryPermission({ mode: 'readwrite' }), 10_000, 'queryPermission');
     }
     return 'granted';
   }
 
   public async requestPermission(): Promise<boolean> {
     if (!this.rootHandle) {
-      this.rootHandle = await IDBHandleService.getDirectoryHandle();
+      await this.restoreHandle();
     }
     if (!this.rootHandle) return false;
 
     if ('requestPermission' in this.rootHandle) {
-      const state = await (this.rootHandle as any).requestPermission({ mode: 'readwrite' });
+      const state = await folderCall((this.rootHandle as any).requestPermission({ mode: 'readwrite' }), 30_000, 'requestPermission');
+      this.grantedUntil = state === 'granted' ? Date.now() + 15_000 : 0;
       return state === 'granted';
     }
     return true;
   }
 
   private async ensureRootHandle(): Promise<FileSystemDirectoryHandle> {
-    if (!this.rootHandle) {
-      this.rootHandle = await IDBHandleService.getDirectoryHandle();
+    // Startup reads must never trigger a permission dialog without a user gesture.
+    if (await this.checkPermission() !== 'granted' || !this.rootHandle) {
+      throw new FolderError('permission');
     }
-    if (!this.rootHandle) {
-      throw new Error('No local folder selected. Please select a folder in Preferences.');
-    }
-
-    // Verify/request permission if required by browser
-    if ('queryPermission' in this.rootHandle) {
-      const state = await (this.rootHandle as any).queryPermission({ mode: 'readwrite' });
-      if (state === 'prompt') {
-        try {
-          const reqState = await (this.rootHandle as any).requestPermission({ mode: 'readwrite' });
-          if (reqState !== 'granted') {
-            throw new Error('PERMISSION_PROMPT_REQUIRED');
-          }
-        } catch {
-          throw new Error('PERMISSION_PROMPT_REQUIRED');
-        }
-      } else if (state === 'denied') {
-        throw new Error('Permission to access local folder was denied');
-      }
-    }
-
     return this.rootHandle;
   }
 
   private sanitizePath(inputPath: string): string {
     if (!inputPath) return '';
     // Strip leading slashes
-    let cleaned = inputPath.replace(/^[\/\\]+/, '');
+    const cleaned = inputPath.replace(/^[\/\\]+/, '');
     // If absolute path containing .yada, strip up to .yada/
-    const yadaIdx = cleaned.indexOf('.yada/');
-    if (yadaIdx !== -1) {
-      cleaned = cleaned.substring(yadaIdx + 6);
-    }
-    return cleaned;
+    return cleaned.replace(/^(?:.*\/)?\.yada\//, '');
   }
 
   // --- Helper Methods for File Operations ---
@@ -119,7 +111,7 @@ export class FileSystemAccessDriver implements IStorageDriver {
     const parts = cleaned.split(/[\/\\]+/).filter(Boolean);
     let current = root;
     for (const part of parts) {
-      current = await current.getDirectoryHandle(part, { create });
+      current = await folderCall(current.getDirectoryHandle(part, { create }));
     }
     return current;
   }
@@ -129,29 +121,28 @@ export class FileSystemAccessDriver implements IStorageDriver {
     const parts = cleaned.split(/[\/\\]+/).filter(Boolean);
     const fileName = parts.pop()!;
     const parentDir = parts.length > 0 ? await this.getDirectoryHandleForPath(root, parts.join('/'), create) : root;
-    return await parentDir.getFileHandle(fileName, { create });
+    return folderCall(parentDir.getFileHandle(fileName, { create }));
   }
 
   private async readTextFileByPath(filePath: string): Promise<string> {
     const root = await this.ensureRootHandle();
-    try {
-      const fileHandle = await this.getFileHandle(root, filePath, false);
-      const file = await fileHandle.getFile();
-      return await file.text();
-    } catch (err: any) {
-      if (err.name === 'NotFoundError') {
-        throw new Error(`File not found: ${filePath}`);
-      }
-      throw err;
-    }
+    const fileHandle = await this.getFileHandle(root, filePath, false);
+    const file = await folderCall(fileHandle.getFile());
+    return folderCall(file.text());
   }
 
   private async writeTextFileByPath(filePath: string, content: string): Promise<void> {
     const root = await this.ensureRootHandle();
     const fileHandle = await this.getFileHandle(root, filePath, true);
-    const writable = await fileHandle.createWritable();
-    await writable.write(content);
-    await writable.close();
+    const opening = fileHandle.createWritable();
+    try {
+      const writable = await folderCall(opening);
+      await folderCall(writable.write(content));
+      await folderCall(writable.close());
+    } catch (error) {
+      void opening.then(stream => stream.abort()).catch(() => {});
+      throw error;
+    }
   }
 
   private async deleteFileByPath(filePath: string): Promise<void> {
@@ -161,7 +152,7 @@ export class FileSystemAccessDriver implements IStorageDriver {
     const fileName = parts.pop()!;
     const parentDir = parts.length > 0 ? await this.getDirectoryHandleForPath(root, parts.join('/'), false) : root;
     try {
-      await parentDir.removeEntry(fileName, { recursive: true });
+      await folderCall(parentDir.removeEntry(fileName, { recursive: true }));
     } catch (err: any) {
       if (err.name !== 'NotFoundError') throw err;
     }
@@ -169,12 +160,32 @@ export class FileSystemAccessDriver implements IStorageDriver {
 
   // --- Workspaces ---
   async create_workspace(name: string, description: string): Promise<string> {
+    if (!name.trim() || /[\\/]/.test(name) || ['.', '..', '.yada', 'components', 'preferences.json'].includes(name.toLowerCase())) {
+      throw new FolderError('invalid');
+    }
     const root = await this.ensureRootHandle();
-    const wsPath = name; // Subfolder named after workspace
-    
-    // Create workspace directory & diagrams subfolder (Tauri format)
-    await this.getDirectoryHandleForPath(root, wsPath, true);
-    await this.getDirectoryHandleForPath(root, `${wsPath}/diagrams`, true);
+    // getDirectoryHandle(create: true) also opens existing folders. Serialize
+    // the probe and creation across YADA tabs, including case-insensitive disks.
+    if (typeof navigator !== 'undefined' && navigator.locks) {
+      return navigator.locks.request('yada-create-workspace', { ifAvailable: true }, lock => {
+        if (!lock) throw new FolderError('busy');
+        return this.createNewFolder(root, name, description);
+      });
+    }
+    return this.createNewFolder(root, name, description);
+  }
+
+  private async createNewFolder(root: FileSystemDirectoryHandle, name: string, description: string): Promise<string> {
+    try {
+      await folderCall(root.getDirectoryHandle(name));
+      throw new FolderError('exists');
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'TypeMismatchError') throw new FolderError('exists');
+      if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error;
+    }
+    const wsPath = name;
+    const directory = await folderCall(root.getDirectoryHandle(name, { create: true }));
+    await folderCall(directory.getDirectoryHandle('diagrams', { create: true }));
 
     const now = new Date().toISOString();
     const ws: any = {
@@ -195,7 +206,9 @@ export class FileSystemAccessDriver implements IStorageDriver {
   async load_workspace(path: string): Promise<string> {
     const cleanedPath = this.sanitizePath(path);
     const wsFile = `${cleanedPath}/workspace.json`;
-    return await this.readTextFileByPath(wsFile);
+    const meta = JSON.parse(await folderCall(this.readTextFileByPath(wsFile)));
+    // A moved folder or desktop workspace can contain a stale absolute path.
+    return JSON.stringify({ ...meta, path: cleanedPath });
   }
 
   async save_workspace(metaJson: string): Promise<void> {
@@ -209,29 +222,24 @@ export class FileSystemAccessDriver implements IStorageDriver {
 
   async get_recent_workspaces(): Promise<string> {
     const root = await this.ensureRootHandle();
+    return folderCall(this.scanWorkspaces(root), 10_000, 'workspace scan');
+  }
+
+  private async scanWorkspaces(root: FileSystemDirectoryHandle): Promise<string> {
     const foundWorkspaces: any[] = [];
 
     // Scan all subdirectories in root for workspace.json
-    try {
-      for await (const entry of (root as any).values()) {
-        if (entry.kind === 'directory') {
-          try {
-            const wsJsonHandle = await entry.getFileHandle('workspace.json', { create: false });
-            const file = await wsJsonHandle.getFile();
-            const content = await file.text();
-            const wsMeta = JSON.parse(content);
-            const cleaned = entry.name;
-            foundWorkspaces.push({
-              ...wsMeta,
-              path: cleaned
-            });
-          } catch {
-            // Not a workspace directory
-          }
-        }
+    for await (const entry of (root as any).values()) {
+      if (entry.kind !== 'directory') continue;
+      try {
+        const handle = await entry.getFileHandle('workspace.json');
+        const meta = JSON.parse(await (await handle.getFile()).text());
+        if (typeof meta?.name === 'string') foundWorkspaces.push({ ...meta, path: entry.name });
+      } catch (error) {
+        if (error instanceof SyntaxError || (error instanceof DOMException &&
+          ['NotFoundError', 'TypeMismatchError'].includes(error.name))) continue;
+        throw error;
       }
-    } catch {
-      // ignore scan error
     }
 
     foundWorkspaces.sort((a: any, b: any) => new Date(b.lastAccessed || b.createdAt || 0).getTime() - new Date(a.lastAccessed || a.createdAt || 0).getTime());
@@ -334,6 +342,10 @@ export class FileSystemAccessDriver implements IStorageDriver {
 
   async list_json_files_in_dir(dirPath: string): Promise<string[]> {
     const root = await this.ensureRootHandle();
+    return folderCall(this.listFiles(root, dirPath), 10_000, 'library scan');
+  }
+
+  private async listFiles(root: FileSystemDirectoryHandle, dirPath: string): Promise<string[]> {
     const cleanedPath = this.sanitizePath(dirPath);
     
     try {

@@ -1,3 +1,4 @@
+import type { NodeDisplayMode } from '../../types';
 import { message } from '../../i18n/messages';
 import React, { useRef, useMemo, useState, useCallback, useEffect } from 'react';
 import { Settings, ChevronLeft, Save, RotateCcw, ArrowLeftRight } from 'lucide-react';
@@ -12,7 +13,7 @@ interface PropertiesViewProps {
   onBack: () => void;
   onApplyNode: (
     id: string, name: string, type: string, theme: string,
-    handles?: HandleConfig[], displayMode?: 'default' | 'icon-only',
+    handles?: HandleConfig[], displayMode?: NodeDisplayMode,
     rotation?: number, customStyles?: any,
     properties?: Record<string, unknown>
   ) => void;
@@ -123,12 +124,12 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
   /** Node: called on every field change (handles excluded — only applied on submit) */
   const handlePreviewNode = useCallback((
     id: string, name: string, type: string, theme: string,
-    displayMode: 'default' | 'icon-only', rotation: number, customStyles: any,
+    displayMode: NodeDisplayMode, rotation: number, customStyles: any,
     properties: Record<string, unknown>
   ) => {
-    updateNodeDetails(id, name, type, theme, undefined, displayMode, rotation, customStyles, properties);
+    updateNodeDetails(id, name, type, theme, undefined, displayMode, rotation, customStyles, properties, previewSnapshot?.visualData.layoutNodes[id]);
     setIsDirty(true);
-  }, [updateNodeDetails]);
+  }, [updateNodeDetails, previewSnapshot]);
 
   /** Edge: called on every field change */
   const handlePreviewEdge = useCallback((
@@ -185,7 +186,7 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
 
   // ── Cancel ────────────────────────────────────────────────────────────────
   const handleCancel = useCallback(() => {
-    if (previewSnapshot) {
+    if (!activeNode && previewSnapshot) {
       // Revert the entire logicalData to before the preview started
       useAppStore.setState({
         logicalData: previewSnapshot.logicalData,
@@ -220,7 +221,7 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="px-2 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5 shrink-0 bg-slate-50/50 dark:bg-slate-900/30">
         <button
-          onClick={onBack}
+          onClick={() => { if (activeNode && isDirty) handleCancel(); onBack(); }}
           title={message(language, "PropertiesView.backToSimulation")}
           className="p-1 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors cursor-pointer shrink-0"
         >

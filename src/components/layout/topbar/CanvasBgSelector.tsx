@@ -1,3 +1,4 @@
+import { appearanceCopy, modes } from '../../../features/appearance/nodeAppearance';
 import { message } from '../../../i18n/messages';
 import React, { useState, useRef, useEffect } from 'react';
 import { Grid, Palette, PencilRuler, Pen } from 'lucide-react';
@@ -5,6 +6,10 @@ import { useAppStore } from '../../../store/useAppStore';
 
 export const CanvasBgSelector: React.FC = () => {
   const language = useAppStore((s) => s.language);
+  const appearance = appearanceCopy[language];
+  const defaultMode = useAppStore(s => s.visualData.canvas.defaultDisplayMode ?? 'default');
+  const setDefaultMode = useAppStore(s => s.setDefaultDisplayMode);
+  const appearanceLocked = useAppStore(s => s.isPlaying || s.isReadOnly);
   const gridVisible = useAppStore((s) => s.visualData.canvas.gridVisible !== false);
   const canvasBgColor = useAppStore((s) => s.visualData.canvas.bgColor || '');
   const renderStyle = useAppStore((s) => s.visualData.canvas.renderStyle || 'clean');
@@ -44,6 +49,14 @@ export const CanvasBgSelector: React.FC = () => {
       >
         <Pen className="w-4 h-4" />
       <span className="text-sm font-medium">{message(language, activeDrawingTool ? 'CanvasBgSelector.closeDrawing' : 'CanvasBgSelector.openDrawing')}</span></button>
+
+      <label className="flex items-center justify-between gap-2 px-2 py-1 text-sm">
+        {appearance.newNodes}
+        <select className="rounded-md border border-slate-300 bg-white dark:bg-slate-900 px-1 py-1 text-xs"
+          value={defaultMode} disabled={appearanceLocked} onChange={event => setDefaultMode(event.target.value as typeof defaultMode)}>
+          {modes.map(mode => <option key={mode} value={mode}>{appearance[mode]}</option>)}
+        </select>
+      </label>
 
       {/* Hand-Drawn (Sketchy Mode) Toggle */}
       <button

@@ -103,6 +103,9 @@ export interface LogicalDiagram {
 
 // --- VISUAL DATA (Presentation & Layout Layer — Canvas-specific) ---
 // This layer answers: "How is the logical model drawn and animated on the canvas?"
+export type NodeDisplayMode = 'default' | 'card' | 'icon-only';
+export type NodeAppearance = Required<Pick<VisualNode, 'displayMode' | 'theme' | 'rotation' | 'customStyles'>>;
+
 export interface VisualNode {
   id: string;              // Matches LogicalNode.id
   x: number;
@@ -112,9 +115,10 @@ export interface VisualNode {
   handles?: HandleConfig[]; // Custom connection points (moved from LogicalNode)
   theme?: string;           // Optional color palette
   zIndex?: number;          // Render order (sections use -1 to appear behind children)
-  displayMode?: 'default' | 'icon-only';
+  displayMode?: NodeDisplayMode;
   rotation?: number;
   customStyles?: {
+    customType?: string;
     backgroundColor?: string;
     bgOpacity?: number;
     borderColor?: string;
@@ -257,6 +261,7 @@ export interface VisualDiagram {
     gridVisible?: boolean;
     bgColor?: string;
     renderStyle?: CanvasRenderStyle;
+    defaultDisplayMode?: NodeDisplayMode;
   };
   layoutNodes: Record<string, VisualNode>;      // Quick record access by Node ID
   layoutEdges: Record<string, VisualEdge>;      // NEW: Visual edge data by Edge ID
@@ -287,26 +292,9 @@ export interface ActiveNodeProperties {
   type: string;
   theme: string;
   handles?: HandleConfig[];
-  displayMode?: 'default' | 'icon-only';
+  displayMode?: NodeDisplayMode;
   rotation?: number;
-  customStyles?: {
-    backgroundColor?: string;
-    bgOpacity?: number;
-    borderColor?: string;
-    borderStyle?: 'solid' | 'dashed' | 'dotted';
-    borderRadius?: number;
-    borderOnly?: boolean;
-    iconColor?: string;
-    productIcon?: string;
-    productIconColored?: boolean;
-    productIconWordmark?: boolean;
-    iconLabelPosition?: 'none' | 'top' | 'bottom' | 'left' | 'right';
-    sectionTitleMode?: 'inline' | 'header' | 'none';
-    sectionTitleEdge?: 'top' | 'right' | 'bottom' | 'left';
-    sectionTitleAlign?: 'left' | 'center' | 'right';
-    headerBgImage?: string;
-    headerBgColor?: string;
-  };
+  customStyles?: VisualNode['customStyles'];
   isNew?: boolean;
   properties?: Record<string, unknown>;
 }
@@ -477,7 +465,7 @@ export interface AppState {
   // Async Operations
   createWorkspace: (name: string, description: string) => Promise<WorkspaceMeta>;
   loadWorkspace: (path: string) => Promise<WorkspaceMeta>;
-  fetchRecentWorkspaces: () => Promise<void>;
+  fetchRecentWorkspaces: (reportFailure?: boolean) => Promise<void>;
   saveWorkspaceDetails: (name: string, description: string) => Promise<void>;
   deleteWorkspace: (path: string) => Promise<void>;
   copyDiagramToWorkspace: (diagramId: string, targetWorkspacePath: string, newName?: string) => Promise<string>;
@@ -517,6 +505,10 @@ export interface AppState {
   updateCanvasViewport: (zoom: number, pan: { x: number; y: number }) => void;
   setGridVisible: (visible: boolean) => void;
   setCanvasBgColor: (color: string | null) => void;
+  styleClipboard: NodeAppearance | null;
+  copyNodeStyle: (id: string) => void;
+  applyNodeAppearance: (ids: string[], value: NodeDisplayMode | NodeAppearance) => void;
+  setDefaultDisplayMode: (mode: NodeDisplayMode) => void;
   setCanvasRenderStyle: (style: CanvasRenderStyle) => void;
 
   // Freehand / Annotation Drawing
@@ -559,7 +551,7 @@ export interface AppState {
   setSequenceStepAnimationMode: (seqId: string, mode: 'normal' | 'roundTrip' | 'repeat', particleCount?: number) => void;
   toggleSequenceAsync: (seqId: string) => void;
   clearCanvas: () => void;
-  updateNodeDetails: (id: string, name: string, type: string, theme?: string, handles?: HandleConfig[], displayMode?: 'default' | 'icon-only', rotation?: number, customStyles?: any, properties?: Record<string, unknown>) => void;
+  updateNodeDetails: (id: string, name: string, type: string, theme?: string, handles?: HandleConfig[], displayMode?: NodeDisplayMode, rotation?: number, customStyles?: any, properties?: Record<string, unknown>, previewOrigin?: VisualNode) => void;
   updateNodeHandles: (nodeId: string, handles: HandleConfig[]) => void;
   updateEdgeDetails: (
     edgeId: string,

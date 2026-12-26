@@ -390,6 +390,28 @@ const captureFramesCanvasAsync = async (
 // ─────────────────────────────────────────────────────────────
 // GIF Export (Canvas 2D Renderer)
 // ─────────────────────────────────────────────────────────────
+// Cards can contain custom SVGs and product logos. Use the same scene as
+// HTML/video so the icon, text, and surface always come from the actual node.
+async function gifFrames(selector: string, duration: number, fps: number, width: number, height: number,
+  progress: (percent: number) => void, framing: CaptureFraming) {
+  const { visualData } = useAppStore.getState();
+  if (!Object.values(visualData.layoutNodes).some(node => node.displayMode === 'card')) {
+    const frames = await captureFramesCanvasAsync(duration, fps, width, height, false, progress);
+    return { count: frames.length, read: async (index: number) => frames[index], dispose: () => {} };
+  }
+  const { captureCanvasScene, createSceneRenderer } = await import('./captureScene');
+  const scene = await captureCanvasScene(selector, duration, fps, percent => progress(Math.round(percent * 0.55)), true, framing);
+  const renderer = await createSceneRenderer(scene, width, height);
+  return {
+    count: Math.max(1, scene.frames.length - 1),
+    read: async (index: number) => ({
+      canvas: await renderer.render(index),
+      delay: (scene.frames[index + 1]?.time ?? 1000 / fps) - scene.frames[index].time,
+    }),
+    dispose: renderer.dispose,
+  };
+}
+
 export const exportToGif = async (
   containerSelector: string,
   maxDuration: number,
@@ -400,7 +422,8 @@ export const exportToGif = async (
   quality: number,
   /** 0.25 | 0.5 | 0.75 | 1.0 — output canvas scale relative to the element */
   scale: number,
-  onProgress: (percent: number) => void
+  onProgress: (percent: number) => void,
+  framing: CaptureFraming = 'diagram'
 ): Promise<void> => {
   const node = document.querySelector(containerSelector) as HTMLElement;
   if (!node) throw new Error('Diagram container not found.');
@@ -410,6 +433,7 @@ export const exportToGif = async (
   const originalTime = simulationClock.getTime();
   if (wasPlaying) store.pausePlayback();
 
+  let frames: Awaited<ReturnType<typeof gifFrames>> | undefined;
   try {
     // Map quality 1-100 → palette depth 16-256 colors
     const numColors = Math.round(16 + (quality / 100) * 240);
@@ -418,33 +442,28 @@ export const exportToGif = async (
     const outputWidth  = Math.round(node.clientWidth  * scale / 2) * 2;
     const outputHeight = Math.round(node.clientHeight * scale / 2) * 2;
 
-    // ── Phase 1: Capture frames with Canvas 2D renderer (0-55%) ──
-    const frames = await captureFramesCanvasAsync(
-      maxDuration, fps, outputWidth, outputHeight, false, onProgress
-    );
+    frames = await gifFrames(containerSelector, maxDuration, fps, outputWidth, outputHeight, onProgress, framing);
 
     // ── Phase 2: Encode with gifenc (55-100%) ─────────────────
     // Build a rich global palette by sampling pixels across multiple keyframes
     // so colors from animated particles, badges, and active edges are included.
-    const sampleIndices = [0, Math.floor(frames.length / 2), frames.length - 1];
+    const sampleIndices = [0, Math.floor(frames.count / 2), frames.count - 1];
     const combinedLength = outputWidth * outputHeight * 4;
     const sampledData = new Uint8ClampedArray(combinedLength * sampleIndices.length);
 
     let offset = 0;
-    sampleIndices.forEach((idx) => {
-      if (frames[idx]) {
-        const ctx = frames[idx].canvas.getContext('2d')!;
-        const imgd = ctx.getImageData(0, 0, outputWidth, outputHeight);
-        sampledData.set(imgd.data, offset);
-        offset += imgd.data.length;
-      }
-    });
+    for (const idx of sampleIndices) {
+      const { canvas } = await frames.read(idx);
+      const pixels = canvas.getContext('2d')!.getImageData(0, 0, outputWidth, outputHeight);
+      sampledData.set(pixels.data, offset);
+      offset += pixels.data.length;
+    }
 
     const globalPalette = quantize(sampledData, numColors);
     const encoder = GIFEncoder();
 
-    for (let i = 0; i < frames.length; i++) {
-      const { canvas, delay } = frames[i];
+    for (let i = 0; i < frames.count; i++) {
+      const { canvas, delay } = await frames.read(i);
       const ctx  = canvas.getContext('2d')!;
       const imgd = ctx.getImageData(0, 0, canvas.width, canvas.height);
 
@@ -452,12 +471,12 @@ export const exportToGif = async (
 
       encoder.writeFrame(index, canvas.width, canvas.height, {
         palette: globalPalette,
-        delay: Math.max(2, Math.round(delay / 10)), // GIF delay unit = 1/100 s
+        delay: Math.max(20, Math.round(delay)), // gifenc takes milliseconds.
         repeat: i === 0 ? 0 : undefined,            // 0 = loop forever (only written once)
         dispose: 1,
       });
 
-      onProgress(55 + Math.floor(((i + 1) / frames.length) * 45));
+      onProgress(55 + Math.floor(((i + 1) / frames.count) * 45));
       if (i % 5 === 0) await new Promise((r) => setTimeout(r, 0));
     }
 
@@ -484,6 +503,7 @@ export const exportToGif = async (
       URL.revokeObjectURL(url);
     }
   } finally {
+    frames?.dispose();
     store.setCurrentTime(originalTime);
     if (wasPlaying) store.resumePlayback();
   }

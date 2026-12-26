@@ -1,8 +1,9 @@
+import { cardSize } from '../../features/appearance/nodeAppearance';
 import { editingCopy } from '../../i18n/editingCopy';
 import { useUiCopy } from '../../i18n/useUiCopy';
 import React, { memo, useMemo, useState, useCallback, useEffect, useRef } from 'react';
 import { Handle, Position, NodeResizer, useConnection, useReactFlow } from '@xyflow/react';
-import { MessageSquare } from 'lucide-react';
+import { MessageSquare, Monitor } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { CustomSvgRenderer } from './CustomSvgRenderer';
 import { useNodeAnimation } from './hooks';
@@ -67,10 +68,9 @@ export const getHarmoniousBorderColor = (bgColor: string) => {
 };
 
 /**
- * Calculates perceived luminance of a background color and returns WCAG AAA compliant
- * contrast colors for primary text, subtext, icon, and vertical divider.
+ * Select foreground colors for the title, subtext, icon, and divider.
  */
-export const getContrastingTextColors = (bgColor: string) => {
+export const getContrastingTextColors = (bgColor: string, card = false) => {
   if (!bgColor) return null;
   let hex = bgColor.trim();
 
@@ -102,8 +102,9 @@ export const getContrastingTextColors = (bgColor: string) => {
   // W3C Perceived Luminance formula (YIQ): (r*299 + g*587 + b*114) / 1000
   const yiq = (r * 299 + g * 587 + b * 114) / 1000;
 
-  // Luminance threshold (165 out of 255)
-  const isLight = yiq > 165;
+  // Keep the legacy threshold for existing modes. Cards use relative luminance.
+  const linear = (v: number) => v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4;
+  const isLight = card ? 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) > 0.19 : yiq > 165;
 
   return {
     isLight,
@@ -184,7 +185,8 @@ export const BaseNode: React.FC<BaseNodeProps> = memo(({ id, data, selected }) =
   const visualNode = useAppStore((s: any) => s.visualData.layoutNodes[id]);
   const themeKey = visualNode?.theme ?? 'white';
   const displayMode = visualNode?.displayMode ?? 'default';
-  const isVertical = (visualNode?.rotation ?? 0) === 90;
+  const isCard = displayMode === 'card';
+  const isVertical = !isCard && (visualNode?.rotation ?? 0) === 90;
   const customStyles = visualNode?.customStyles ?? {};
 
   const isBorderOnly = customStyles.borderOnly !== false;
@@ -290,17 +292,17 @@ export const BaseNode: React.FC<BaseNodeProps> = memo(({ id, data, selected }) =
   const customTemplate = libraryComponents.find((c: any) => c.componentId === type);
 
   // Dimension and proportional scaling calculations
-  const nodeWidth = visualNode?.width ?? (isVertical ? 52 : 224);
-  const nodeHeight = visualNode?.height ?? (isVertical ? 224 : 52);
+  const nodeWidth = visualNode?.width ?? (isCard ? cardSize.width : isVertical ? 52 : 224);
+  const nodeHeight = visualNode?.height ?? (isCard ? cardSize.height : isVertical ? 224 : 52);
 
-  const baseW = isVertical ? 52 : 224;
-  const baseH = isVertical ? 224 : 52;
+  const baseW = isCard ? cardSize.width : isVertical ? 52 : 224;
+  const baseH = isCard ? cardSize.height : isVertical ? 224 : 52;
   const scale = useMemo(() => {
     return Math.max(0.5, Math.min(4.0, Math.min(nodeWidth / baseW, nodeHeight / baseH)));
   }, [nodeWidth, nodeHeight, baseW, baseH]);
 
   const iconBoxSize = Math.round(36 * scale);
-  const iconPx = Math.round(30 * scale);
+  const iconPx = Math.round((isCard ? 28 : 30) * scale);
   const dividerH = Math.round(28 * scale);
   const titleFontSize = Math.max(8, Math.round(12 * scale));
   const subtitleFontSize = Math.max(7, Math.round(10 * scale));
@@ -310,21 +312,27 @@ export const BaseNode: React.FC<BaseNodeProps> = memo(({ id, data, selected }) =
 
   // The node background color is directly set from customStyles or the chosen component color
   const activeBgHex = useMemo(() => {
-    return customStyles.backgroundColor || getThemeHexColor(themeKey);
-  }, [customStyles.backgroundColor, themeKey]);
+    const color = customStyles.backgroundColor || getThemeHexColor(themeKey);
+    // Old components often have a white fill. Use a visible accent on a plain card.
+    return isCard && isBorderOnly && /^(white|#fff|#ffffff)$/i.test(color) ? '#4f46e5' : color;
+  }, [customStyles.backgroundColor, themeKey, isCard, isBorderOnly]);
 
   // Calculate contrast colors dynamically from activeBgHex ONLY if solid fill
   const contrastColors = useMemo(() => {
     if (isBorderOnly) return null;
-    return getContrastingTextColors(activeBgHex);
-  }, [activeBgHex, isBorderOnly]);
+    return getContrastingTextColors(activeBgHex, isCard);
+  }, [activeBgHex, isBorderOnly, isCard]);
+
+  const canvasRenderStyle = useAppStore((s: any) => s.visualData?.canvas?.renderStyle || 'clean');
+  const isSketchy = canvasRenderStyle === 'sketchy';
 
   // Calculate border color: if borderOnly is true, activeBgHex is used directly as border stroke!
   const harmoniousBorder = useMemo(() => {
     if (customStyles.borderColor) return customStyles.borderColor;
+    if (isCard && customStyles.borderOnly === undefined) return isSketchy ? '#94a3b8' : undefined;
     if (isBorderOnly) return activeBgHex;
     return getHarmoniousBorderColor(activeBgHex);
-  }, [customStyles.borderColor, activeBgHex, isBorderOnly]);
+  }, [customStyles.borderColor, activeBgHex, isBorderOnly, isCard, customStyles.borderOnly, isSketchy]);
 
   const iconLabelPos = customStyles.iconLabelPosition ?? 'none';
 
@@ -338,9 +346,6 @@ export const BaseNode: React.FC<BaseNodeProps> = memo(({ id, data, selected }) =
       default: iconOnlyFlexClass = 'items-center justify-center'; break;
     }
   }
-
-  const canvasRenderStyle = useAppStore((s: any) => s.visualData?.canvas?.renderStyle || 'clean');
-  const isSketchy = canvasRenderStyle === 'sketchy';
 
   const roughBg = useMemo(() => {
     if (!isSketchy || displayMode === 'icon-only') return null;
@@ -366,6 +371,7 @@ export const BaseNode: React.FC<BaseNodeProps> = memo(({ id, data, selected }) =
     paddingTop: displayMode === 'icon-only' ? 0 : `${cardPaddingY}px`,
     paddingBottom: displayMode === 'icon-only' ? 0 : `${cardPaddingY}px`,
     gap: `${cardGap}px`,
+    ...(isCard && { padding: Math.round(8 * scale), gap: Math.round(12 * scale), color: contrastColors?.text }),
     ['--node-activity' as any]: (activeBgHex === '#ffffff' || activeBgHex === 'white') ? 'var(--ui-accent)' : activeBgHex,
   };
 
@@ -373,8 +379,8 @@ export const BaseNode: React.FC<BaseNodeProps> = memo(({ id, data, selected }) =
     <div data-capture-state={`${isProcessing ? 'processing' : isNodeActive ? 'active' : 'idle'}:${activeTooltipText}`} ref={nodeContainerRef} className={`relative w-full h-full ${isSketchy ? 'font-[family-name:var(--font-sketchy)]' : 'font-sans'}`} style={{ overflow: 'visible' }}>
 
       <NodeResizer
-        minWidth={isVertical ? 32 : 120}
-        minHeight={isVertical ? 120 : 32}
+        minWidth={isCard ? 84 : isVertical ? 32 : 120}
+        minHeight={isCard ? 76 : isVertical ? 120 : 32}
         isVisible={!!selected && !isPlaying && !isReadOnly}
         lineClassName="!border-transparent"
         lineStyle={{ borderColor: (isBorderOnly || contrastColors?.isLight) ? '#4f46e5' : activeBgHex }}
@@ -514,7 +520,7 @@ export const BaseNode: React.FC<BaseNodeProps> = memo(({ id, data, selected }) =
         style={containerStyle}
         data-activity={isProcessing ? 'processing' : isNodeActive ? 'active' : 'idle'}
         data-selected={!!selected}
-        className={`yada-node-card w-full h-full rounded-xl flex transition-all duration-200 relative ${
+        className={isCard ? `yada-node-card yada-component-tile w-full h-full relative ${isSketchy ? 'shadow-none' : ''}` : `yada-node-card w-full h-full rounded-xl flex transition-all duration-200 relative ${
           isBorderOnly && !isSketchy ? 'bg-white dark:bg-slate-900' : ''
         } ${
           contrastColors ? '' : 'text-slate-800 dark:text-slate-100'
@@ -554,7 +560,7 @@ export const BaseNode: React.FC<BaseNodeProps> = memo(({ id, data, selected }) =
         {/* Icon */}
         <div
           className="flex items-center justify-center shrink-0 overflow-hidden transition-all duration-300"
-          style={displayMode === 'icon-only'
+          style={isCard ? {width: iconPx, height: iconPx} : displayMode === 'icon-only'
             ? (iconLabelPos === 'none'
                 ? { width: '100%', height: '100%' }
                 : iconLabelPos === 'top' || iconLabelPos === 'bottom'
@@ -604,9 +610,13 @@ export const BaseNode: React.FC<BaseNodeProps> = memo(({ id, data, selected }) =
               ? activeBgHex
               : (contrastColors ? contrastColors.iconColor : style.text);
             const overrideColor = customStyles.iconColor || ((isBorderOnly && !isWhiteOrUndefinedBg) ? activeBgHex : (contrastColors ? contrastColors.iconColor : undefined));
+            if (isCard && type === 'client') return <Monitor size={iconPx} color={overrideColor ?? '#4f46e5'} />;
             return getIcon(type, defaultIconColor, displayMode === 'icon-only', overrideColor, iconPx);
           })()}
         </div>
+
+        {isCard && <span title={name} className="max-w-full truncate leading-tight"
+          style={{ fontSize: Math.max(10, Math.round(14 * scale)) }}>{name}</span>}
 
         {/* Icon-only Label Position */}
         {displayMode === 'icon-only' && iconLabelPos !== 'none' && (

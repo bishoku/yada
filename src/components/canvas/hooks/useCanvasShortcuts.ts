@@ -29,6 +29,7 @@ export const useCanvasShortcuts = (
         activeEl?.tagName === 'SELECT' ||
         (activeEl as HTMLElement)?.isContentEditable;
 
+      if (e.key === 'Escape' && activeEl?.closest('dialog, [role="dialog"]')) return;
       if (e.key === 'Escape' && useAppStore.getState().pendingDrop) {
         cancelDrag();
       }
@@ -116,6 +117,17 @@ export const useCanvasShortcuts = (
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         redo();
+      }
+
+      // Style shortcuts never fall through to cloning a component.
+      if ((e.ctrlKey || e.metaKey) && e.altKey && (e.code === 'KeyC' || e.code === 'KeyV')) {
+        e.preventDefault();
+        const state = useAppStore.getState();
+        const ids = (rfNodes ?? []).filter(n => n.selected).map(n => n.id);
+        if (!ids.length && state.activeNodeProperties) ids.push(state.activeNodeProperties.id);
+        if (e.code === 'KeyC' && ids.length === 1) state.copyNodeStyle(ids[0]);
+        if (e.code === 'KeyV' && state.styleClipboard) state.applyNodeAppearance(ids, state.styleClipboard);
+        return;
       }
 
       // Copy hotkey

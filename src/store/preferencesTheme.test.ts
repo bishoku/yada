@@ -31,3 +31,18 @@ it('uses light if preferences cannot be read', async () => {
   await useAppStore.getState().loadAppPreferences();
   expect(useAppStore.getState().theme).toBe('light');
 });
+
+it.each(['light', 'dark', 'nord', 'dracula', 'synthwave', 'retro'] as const)(
+  'applies the %s preview URL theme over the saved preference', async theme => {
+    const { buildYadaEmbedUrl } = await import('yada-preview');
+    const url = new URL(buildYadaEmbedUrl({ theme }));
+    window.location.search = url.search;
+    vi.spyOn(StorageService, 'load_preferences').mockResolvedValue('{"theme":"dark"}');
+    await useAppStore.getState().loadAppPreferences();
+    expect(useAppStore.getState().theme).toBe(theme);
+    const classes = document.documentElement.classList;
+    if (theme === 'light') expect(classes.remove).toHaveBeenCalledWith('dark');
+    else expect(classes.add).toHaveBeenCalledWith('dark');
+    if (theme !== 'light' && theme !== 'dark') expect(classes.add).toHaveBeenCalledWith(`theme-${theme}`);
+  },
+);

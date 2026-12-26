@@ -1,6 +1,7 @@
+import { appearanceCopy, supportsAppearance } from '../../features/appearance/nodeAppearance';
 import { useUiCopy } from '../../i18n/useUiCopy';
 import { message } from '../../i18n/messages';
-import { Trash2, X, Info, Clock, Copy, FolderOutput } from 'lucide-react';
+import { Trash2, X, Info, Clock, Copy, FolderOutput, Paintbrush, ClipboardPaste } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { translations } from '../../i18n/translations';
 import { generateSeqId } from '../../utils/idGenerator';
@@ -30,6 +31,9 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ menu, onClose, onDelet
   const addSequenceStep = useAppStore((state) => state.addSequenceStep);
 
   const t = translations[language];
+  const appearance = appearanceCopy[language];
+  const clipboard = useAppStore(s => s.styleClipboard);
+  const canEdit = useAppStore(s => !s.isReadOnly && !s.isPlaying);
 
   if (!menu) return null;
 
@@ -40,8 +44,10 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ menu, onClose, onDelet
     <div
       className="fixed z-[1000] min-w-[200px] bg-white/70 dark:bg-slate-900/75 backdrop-blur-xl border border-slate-200/60 dark:border-slate-800/60 rounded-2xl shadow-2xl p-2 select-none flex flex-col gap-1 transition-all duration-150 animate-in fade-in zoom-in-95 font-sans"
       style={{
-        left: menu.x,
-        top: menu.y,
+        left: `clamp(4px, ${menu.x}px, calc(100vw - 224px))`,
+        top: `clamp(4px, ${menu.y}px, calc(100dvh - 288px))`,
+        maxHeight: 'min(284px, calc(100dvh - 8px))',
+        overflowY: 'auto',
       }}
       onClick={(e) => e.stopPropagation()}
     >
@@ -124,6 +130,17 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ menu, onClose, onDelet
           <span>{message(language, "ContextMenu.removeFromSection")}</span>
         </button>
       )}
+
+      {targetNode && supportsAppearance(targetNode.type) && canEdit && <>
+        <button type="button" className="yada-menu-action" onClick={() => {
+          useAppStore.getState().copyNodeStyle(menu.id);
+          onClose();
+        }}><Paintbrush size={15} />{appearance.copy}</button>
+        <button type="button" className="yada-menu-action disabled:opacity-40" disabled={!clipboard} onClick={() => {
+          if (clipboard) useAppStore.getState().applyNodeAppearance([menu.id], clipboard);
+          onClose();
+        }}><ClipboardPaste size={15} />{appearance.paste}</button>
+      </>}
 
       {/* Clone Action (Only for Nodes) */}
       {menu.type === 'node' && (

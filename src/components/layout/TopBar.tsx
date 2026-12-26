@@ -218,7 +218,7 @@ export const TopBar: React.FC<{ compact?: boolean; compactPanel?: CompactPanel |
       await (await import('../../utils/exportMedia')).exportToGif(
         '.react-flow', maxDuration, defaultName, language,
         fps, quality, scale,
-        (progress) => setExportProgress(progress)
+        (progress) => setExportProgress(progress), exportFraming
       );
     } catch (err) {
       console.error('Error exporting GIF:', err);

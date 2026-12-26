@@ -1,3 +1,5 @@
+import { applyAppearance, appearanceBounds, readAppearance, supportsAppearance } from '../../features/appearance/nodeAppearance';
+import type { NodeDisplayMode, NodeAppearance } from '../../types';
 import { isFullSequenceCapture } from '../../services/sequenceCapture';
 import { StateCreator } from 'zustand';
 import { 
@@ -40,6 +42,10 @@ export interface CanvasSlice {
   updateCanvasViewport: (zoom: number, pan: { x: number; y: number }) => void;
   setGridVisible: (visible: boolean) => void;
   setCanvasBgColor: (color: string | null) => void;
+  styleClipboard: NodeAppearance | null;
+  copyNodeStyle: (id: string) => void;
+  applyNodeAppearance: (ids: string[], value: NodeDisplayMode | NodeAppearance) => void;
+  setDefaultDisplayMode: (mode: NodeDisplayMode) => void;
   setCanvasRenderStyle: (style: CanvasRenderStyle) => void;
   
   // Freehand / Annotation Drawing
@@ -62,7 +68,7 @@ export interface CanvasSlice {
   startDrag: (type: string, name: string) => void;
   cancelDrag: () => void;
   clearCanvas: () => void;
-  updateNodeDetails: (id: string, name: string, type: string, theme?: string, handles?: HandleConfig[], displayMode?: 'default' | 'icon-only', rotation?: number, customStyles?: any, properties?: Record<string, unknown>) => void;
+  updateNodeDetails: (id: string, name: string, type: string, theme?: string, handles?: HandleConfig[], displayMode?: NodeDisplayMode, rotation?: number, customStyles?: any, properties?: Record<string, unknown>, previewOrigin?: VisualNode) => void;
   updateNodeHandles: (nodeId: string, handles: HandleConfig[]) => void;
   updateEdgeDetails: (
     edgeId: string,
@@ -123,6 +129,10 @@ export const createCanvasSlice: StateCreator<AppState, [], [], CanvasSlice> = (s
   },
 
   addNode: (logical, visual) => {
+    const mode = get().visualData.canvas.defaultDisplayMode;
+    if (mode && mode !== 'default' && !visual.displayMode && supportsAppearance(logical.type)) {
+      visual = { ...visual, ...applyAppearance(visual, mode) };
+    }
     get().pushToHistory();
     set((state) => {
       const nodes = [...state.logicalData.nodes, logical];
@@ -515,6 +525,42 @@ export const createCanvasSlice: StateCreator<AppState, [], [], CanvasSlice> = (s
     }));
   },
 
+  styleClipboard: null,
+  copyNodeStyle: (id) => {
+    const { logicalData, visualData } = get();
+    const node = logicalData.nodes.find(n => n.id === id);
+    const visual = visualData.layoutNodes[id];
+    if (node && visual && supportsAppearance(node.type)) set({ styleClipboard: readAppearance(visual) });
+  },
+  applyNodeAppearance: (ids, value) => {
+    const state = get();
+    if (state.isReadOnly || state.isPlaying) return;
+    const targets = new Set(ids);
+    const layoutNodes = { ...state.visualData.layoutNodes };
+    const changes: { id: string; updates: Partial<VisualNode> }[] = [];
+    for (const node of state.logicalData.nodes) {
+      const current = layoutNodes[node.id];
+      if (!targets.has(node.id) || !current || !supportsAppearance(node.type)) continue;
+      if (typeof value === 'string' && (current.displayMode ?? 'default') === value) continue;
+      const updates = applyAppearance(current, value);
+      layoutNodes[node.id] = { ...current, ...updates };
+      changes.push({ id: node.id, updates });
+    }
+    if (!changes.length) return;
+    state.pushToHistory();
+    set({ visualData: { ...state.visualData, layoutNodes }, isDirty: true, layoutVersion: state.layoutVersion + 1,
+      ...(state.activeNodeProperties && targets.has(state.activeNodeProperties.id) ? { activeNodeProperties: null } : {}) });
+    for (const change of changes) collabManager.sendMutation({ type: 'SYNC_NODE_UPDATE', ...change });
+  },
+  setDefaultDisplayMode: (mode) => {
+    const state = get();
+    const { visualData } = state;
+    if (state.isReadOnly || state.isPlaying || (visualData.canvas.defaultDisplayMode ?? 'default') === mode) return;
+    state.pushToHistory();
+    set({ visualData: { ...visualData, canvas: { ...visualData.canvas, defaultDisplayMode: mode } }, isDirty: true });
+    collabManager.sendMutation({ type: 'SYNC_DEFAULT_DISPLAY', mode });
+  },
+
   setCanvasRenderStyle: (style) => {
     get().pushToHistory();
     set((state) => ({
@@ -648,7 +694,9 @@ export const createCanvasSlice: StateCreator<AppState, [], [], CanvasSlice> = (s
     }));
   },
 
-  updateNodeDetails: (id, name, type, theme, handles, displayMode, rotation, customStyles, properties) => {
+  updateNodeDetails: (id, name, type, theme, handles, displayMode, rotation, customStyles, properties, previewOrigin) => {
+    const current = get().visualData.layoutNodes[id] ?? { id, x: 0, y: 0 };
+    const bounds = appearanceBounds(current, displayMode ?? 'default', rotation ?? 0, previewOrigin);
     collabManager.sendMutation({
       type: 'SYNC_NODE_UPDATE',
       id,
@@ -656,6 +704,7 @@ export const createCanvasSlice: StateCreator<AppState, [], [], CanvasSlice> = (s
         name,
         type,
         theme,
+        ...bounds,
         displayMode,
         rotation,
         customStyles,
@@ -670,28 +719,17 @@ export const createCanvasSlice: StateCreator<AppState, [], [], CanvasSlice> = (s
       );
       const existingVisual = state.visualData.layoutNodes[id] ?? { id, x: 0, y: 0 };
 
-      // When orientation changes (horizontal=0 ↔ vertical=90) swap stored
-      // width and height so the bounding box instantly matches the new layout.
-      const prevRotation = existingVisual.rotation ?? 0;
-      const nextRotation = rotation ?? 0;
-      const orientationChanged =
-        (prevRotation === 0 && nextRotation === 90) ||
-        (prevRotation === 90 && nextRotation === 0);
-
-      const prevW = existingVisual.width  ?? 224;
-      const prevH = existingVisual.height ?? 52;
-
       const layoutNodes = {
         ...state.visualData.layoutNodes,
         [id]: {
           ...existingVisual,
           theme,
           displayMode,
-          rotation: nextRotation,
+          rotation: rotation ?? 0,
           customStyles,
           // Handles now stored in VisualNode
           ...(handles !== undefined ? { handles } : {}),
-          ...(orientationChanged ? { width: prevH, height: prevW } : {}),
+          ...bounds,
         }
       };
       return {

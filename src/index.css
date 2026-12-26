@@ -530,13 +530,13 @@ input[type=number] {
   .yada-input, .yada-button, .yada-tabs * { transition: none; }
 }
 
-/* A quiet workspace, with a real client → service → database flow as its signature. */
+/* Welcome and live example player */
 .yada-welcome { height: 100dvh; overflow: auto; background: var(--color-slate-50); color: var(--color-slate-850); padding: clamp(1rem, 3vw, 2.5rem); }
 .dark .yada-welcome { background: var(--color-slate-950); color: var(--color-slate-100); }
 .yada-welcome-content { width: min(100%, 68rem); margin: 0 auto; display: flex; flex-direction: column; gap: 1.5rem; }
 .yada-welcome-nav { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; }
 .yada-welcome-nav .yada-icon-button:hover { background: rgb(114 136 255 / 0.1); }
-.yada-start-card { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(17rem, 1fr); gap: 2rem; align-items: center; padding: clamp(1.5rem, 3vw, 2.5rem); border: 1px solid var(--color-slate-200); border-radius: 1.25rem; background: white; box-shadow: 0 8px 28px rgb(15 23 42 / 0.04); }
+.yada-start-card { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(21rem, 1fr); gap: 2rem; align-items: center; padding: clamp(1.5rem, 3vw, 2.5rem); border: 1px solid var(--color-slate-200); border-radius: 1.25rem; background: white; box-shadow: 0 8px 28px rgb(15 23 42 / 0.04); }
 .dark .yada-start-card { background: var(--color-slate-900); border-color: var(--color-slate-700); box-shadow: 0 16px 40px rgb(0 0 0 / 0.1); }
 .yada-eyebrow { margin: 0 0 0.75rem; color: var(--color-indigo-600); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; }
 .dark .yada-eyebrow { color: var(--color-indigo-400); }
@@ -545,18 +545,49 @@ input[type=number] {
 .dark .yada-start-description { color: var(--color-slate-350); }
 .yada-start-actions { display: flex; flex-wrap: wrap; gap: 0.625rem; }
 .yada-named-workspace { margin: 0.75rem 0 0 -0.625rem; padding: 0.5rem 0.625rem; text-align: left; font-size: 0.8125rem; }
-.yada-flow-preview { padding: 1.5rem 1rem; border: 1px solid var(--color-slate-200); border-radius: 1rem; background-color: var(--color-slate-50); background-image: radial-gradient(var(--color-slate-250) 0.8px, transparent 0.8px); background-size: 14px 14px; }
-.dark .yada-flow-preview { background-color: var(--color-slate-950); border-color: var(--color-slate-700); background-image: radial-gradient(var(--color-slate-750) 0.8px, transparent 0.8px); }
-.yada-flow-nodes { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
-.yada-flow-nodes > div { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 0.75rem; min-width: 0; padding: 1rem 0.375rem; background: white; border: 1px solid var(--color-slate-250); border-radius: 0.75rem; box-shadow: 0 3px 8px rgb(15 23 42 / 0.05); color: var(--color-indigo-600); }
-.dark .yada-flow-nodes > div { background: var(--color-slate-900); border-color: var(--color-slate-700); color: var(--color-indigo-400); }
-.yada-flow-nodes > div:nth-of-type(2) { color: var(--color-emerald-600); }
-.dark .yada-flow-nodes > div:nth-of-type(2) { color: var(--color-emerald-300); }
-.yada-flow-nodes span { color: var(--color-slate-700); font-size: 0.75rem; font-weight: 600; text-align: center; overflow-wrap: anywhere; }
-.dark .yada-flow-nodes span { color: var(--color-slate-200); }
-.yada-flow-nodes > svg { flex-shrink: 0; color: var(--color-slate-400); }
-.yada-flow-preview > p { margin: 1rem 0 0; color: var(--color-slate-550); font-size: 0.75rem; line-height: 1.6; text-align: center; }
-.dark .yada-flow-preview > p { color: var(--color-slate-350); }
+.yada-flow-preview {
+  min-width: 0; overflow: hidden; border: 1px solid var(--color-slate-200);
+  border-radius: 1rem; background: var(--color-slate-50);
+}
+.dark .yada-flow-preview { background: var(--color-slate-950); border-color: var(--color-slate-700); }
+.yada-example-header, .yada-example-transport {
+  display: flex; align-items: center; gap: .625rem; padding: .4rem .75rem;
+  background: white; font-size: .8125rem; font-weight: 600;
+}
+.yada-example-header { justify-content: space-between; border-bottom: 1px solid var(--color-slate-200); }
+.yada-example-header [role=group] { display: flex; gap: .125rem; }
+.yada-example-header [aria-pressed] { border-radius: .5rem; padding: .5rem; cursor: pointer; }
+.yada-example-header [aria-pressed=true] { background: var(--color-indigo-50); color: var(--color-indigo-700); }
+.yada-example-header button:hover { color: var(--color-indigo-500); }
+.yada-example-stage { height: auto; min-height: 230px; aspect-ratio: 1.35; }
+.yada-example-stage > img { width: 100%; height: 100%; object-fit: contain; }
+.yada-example-stage iframe { display: block; }
+.yada-dialog:has(.yada-example-expanded) { width: min(94vw, 66rem); max-width: none; }
+.yada-example-expanded { height: min(72dvh, 44rem); min-height: 210px; }
+.yada-example-player { display: flex; flex-direction: column; height: 100dvh; background: var(--color-slate-50); color: var(--color-slate-800); }
+.yada-example-canvas { flex: 1; min-height: 0; pointer-events: none; }
+.dark .yada-example-canvas .yada-component-tile > div > svg { filter: brightness(1.75) contrast(.72) saturate(1.2); }
+.theme-nord .yada-example-canvas .yada-component-tile > div > svg { filter: brightness(2.25) contrast(.55) saturate(1.4); }
+.dark .yada-example-canvas .react-flow__edges { filter: brightness(1.65) saturate(.85); }
+
+.yada-example-transport { border-top: 1px solid var(--color-slate-200); }
+.yada-example-transport button {
+  width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: 50%;
+  background: var(--ui-accent); color: var(--ui-on-accent); cursor: pointer;
+}
+.yada-example-transport button:hover { background: color-mix(in srgb, var(--ui-accent) 88%, black); }
+.dark .yada-example-header, .dark .yada-example-transport { background: var(--color-slate-900); border-color: var(--color-slate-700); }
+.dark .yada-example-header [aria-pressed=true] { background: var(--ui-accent); color: var(--ui-on-accent); }
+.dark .yada-example-player { background: var(--color-slate-950); color: var(--color-slate-100); }
+@media (max-width: 600px) {
+  .yada-example-header { padding: .25rem .375rem; gap: .25rem; font-size: .75rem; }
+  .yada-example-header [aria-pressed] { padding-inline: .375rem; }
+  .yada-example-canvas .yada-edge-label { display: none; }
+  .yada-example-canvas .yada-component-tile > span { font-size: 24px !important; }
+  .yada-example-canvas .yada-component-tile > div { width: 44px !important; height: 44px !important; }
+  .yada-example-canvas .yada-component-tile > div > svg { width: 100% !important; height: 100% !important; }
+  .yada-example-canvas .react-flow__edge-path { stroke-width: 3; }
+}
 .yada-recent-workspaces { padding: 1.5rem; border: 1px solid var(--color-slate-200); border-radius: 1.25rem; background: white; }
 .dark .yada-recent-workspaces { background: var(--color-slate-900); border-color: var(--color-slate-700); }
 .yada-recent-workspaces header h2 { margin: 0; font-size: 1.25rem; font-weight: 600; }
@@ -763,3 +794,25 @@ html:not(.dark) :where(.yada-topbar, .yada-modal, .yada-dialog) .text-slate-400 
 .yada-node-process-label > svg { flex-shrink: 0; }
 .dark .yada-node-process-label { background: var(--color-slate-900); color: var(--color-slate-100); }
 .yada-freeform-status { top: auto; bottom: 5px; }
+
+.yada-appearance-picker { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.yada-appearance-picker button {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+  padding:7px 2px; border-radius:9px; border:1px solid var(--color-slate-250);
+  font-weight:600; font-size:12px; cursor:pointer;
+}
+.dark .yada-appearance-picker button { border-color: var(--color-slate-700); }
+.yada-appearance-picker button:hover { background:color-mix(in srgb,var(--ui-accent) 7%,transparent); }
+.yada-appearance-picker button[aria-pressed="true"] {
+  color:var(--ui-accent); border-color:currentColor; background:color-mix(in srgb,currentColor 10%,transparent);
+}
+.yada-appearance-picker[data-compact="true"] { gap:2px; }
+.yada-appearance-picker[data-compact="true"] button { padding:3px; border-radius:6px; }
+.yada-appearance-picker[data-compact="true"] svg { width:25px; height:20px; }
+.yada-component-tile {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:white; border:1px solid var(--color-slate-250); border-radius:12px;
+  box-shadow:0 3px 8px rgb(15 23 42 / 0.05); color:var(--color-slate-700);
+  font-weight:600; text-align:center;
+}
+.dark .yada-component-tile { background:var(--color-slate-900); border-color:var(--color-slate-700); color:var(--color-slate-200); }

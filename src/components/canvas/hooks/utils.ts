@@ -1,3 +1,4 @@
+import { dropSize } from '../../../features/appearance/nodeAppearance';
 import { Node } from '@xyflow/react';
 
 // Helper to map a LogicalNode to a ReactFlow Node.
@@ -6,8 +7,9 @@ export const toRfNode = (ln: any, vn: any, allNodes?: any[]): Node => {
   const isSection = ln.type === 'section';
   const isStickyNote = ln.type === 'sticky_note';
   const isFreeForm = ln.type === 'freeform';
-  const w = vn.width  ?? (isSection ? 400 : isStickyNote ? 220 : isFreeForm ? 320 : 224);
-  const h = vn.height ?? (isSection ? 300 : isStickyNote ? 160 : isFreeForm ? 220 : 52);
+  const fallback = dropSize(ln.type, vn.displayMode === 'card' ? 'card' : 'default');
+  const w = vn.width ?? fallback.width;
+  const h = vn.height ?? fallback.height;
 
   let sectionZIndex = -100;
   if (isSection) {

@@ -1,3 +1,4 @@
+import { cardSize } from '../appearance/nodeAppearance';
 import type { Language } from '../../i18n/translations';
 import type { LogicalDiagram, VisualDiagram } from '../../types';
 import { experienceCopy } from '../../i18n/experienceCopy';
@@ -22,13 +23,13 @@ export function createStarterDiagram(language: Language): { logicalData: Logical
       { id: 'starter-step-1', edgeId: 'starter-request', stepNumber: 1, isAsync: false, isRoundTrip: true },
       { id: 'starter-step-2', edgeId: 'starter-query', stepNumber: 2, isAsync: false, isRoundTrip: true },
     ] },
-    visualData: { canvas: { zoom: 1, pan: {x:0,y:0} }, layoutNodes: {
-      'starter-client': { id: 'starter-client', x: 0, y: 80, theme: 'indigo' },
-      'starter-api': { id: 'starter-api', x: 340, y: 80, theme: 'emerald' },
-      'starter-database': { id: 'starter-database', x: 680, y: 80, theme: 'violet' },
+    visualData: { canvas: { defaultDisplayMode: 'card', zoom: 1, pan: {x:0,y:0} }, layoutNodes: {
+      'starter-client': { id: 'starter-client', x: 0, y: 80, ...cardSize, displayMode: 'card', theme: 'indigo' },
+      'starter-api': { id: 'starter-api', x: 260, y: 80, ...cardSize, displayMode: 'card', theme: 'emerald' },
+      'starter-database': { id: 'starter-database', x: 520, y: 80, ...cardSize, displayMode: 'card', theme: 'indigo' },
     }, layoutEdges: {
-      'starter-request': { id: 'starter-request', sourceHandle: 'right:50', targetHandle: 'left:50', arrowEnd: 'triangle' },
-      'starter-query': { id: 'starter-query', sourceHandle: 'right:50', targetHandle: 'left:50', arrowEnd: 'triangle' },
+      'starter-request': { id: 'starter-request', sourceHandle: 'right:50', targetHandle: 'left:50', arrowEnd: 'open' },
+      'starter-query': { id: 'starter-query', sourceHandle: 'right:50', targetHandle: 'left:50', arrowEnd: 'open' },
     }, timelines: {
       'starter-step-1': { sequenceId: 'starter-step-1', duration: 1200, delay: 0, internalProcess: {text:copy.process,duration:300} },
       'starter-step-2': { sequenceId: 'starter-step-2', duration: 1000, delay: 0 },

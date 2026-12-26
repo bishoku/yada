@@ -52,7 +52,7 @@ export default defineConfig(async ({ command }) => {
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
           // Optional icons are cached on use; installing the shell must not fetch every SVG.
-          globPatterns: ['**/*.{js,css,html,woff2}'],
+          globPatterns: ['**/*.{js,css,html,woff2}', '**/checkout-*.png'],
           globIgnores: ['**/devicon-*.js', '**/fonts/caveat-*', '**/fonts/kalam-*', '**/fonts/sketch.css'],
           runtimeCaching: [{
             urlPattern: /\/fonts\/(?:sketch\.css|(?:caveat|kalam)-[^/]+\.woff2)$/,

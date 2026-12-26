@@ -43,3 +43,20 @@ export function getThemeEdgeColors(theme: Theme | string): ThemeEdgeColors {
       };
   }
 }
+
+const appThemes: readonly Theme[] = ['light', 'dark', 'nord', 'dracula', 'synthwave', 'retro'];
+
+export function isAppTheme(value: string | null): value is Theme {
+  return appThemes.some(theme => theme === value);
+}
+
+export function applyTheme(theme: Theme) {
+  const classes = document.documentElement.classList;
+  classes.remove('theme-nord', 'theme-dracula', 'theme-synthwave', 'theme-retro');
+  if (theme === 'light') {
+    classes.remove('dark');
+  } else {
+    classes.add('dark');
+    if (theme !== 'dark') classes.add(`theme-${theme}`);
+  }
+}

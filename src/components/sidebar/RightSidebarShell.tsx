@@ -1,3 +1,4 @@
+import type { NodeDisplayMode } from '../../types';
 import React, { useCallback } from 'react';
 import { useAppStore } from '../../store/useAppStore';
 import { SimulationPanel } from './SimulationPanel';
@@ -37,7 +38,7 @@ export const RightSidebarShell: React.FC = () => {
 
   const handleApplyNode = useCallback((
     id: string, name: string, type: string, theme: string,
-    handles?: HandleConfig[], displayMode?: 'default' | 'icon-only',
+    handles?: HandleConfig[], displayMode?: NodeDisplayMode,
     rotation?: number, customStyles?: any,
     properties?: Record<string, unknown>,
   ) => {

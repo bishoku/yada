@@ -1,3 +1,4 @@
+import { dropSize, supportsAppearance } from '../../../features/appearance/nodeAppearance';
 import { message } from '../../../i18n/messages';
 import { useEffect, RefObject } from 'react';
 import { Node } from '@xyflow/react';
@@ -47,9 +48,8 @@ export const useCanvasDrop = (
 
       const isSection = type === 'section';
       const isStickyNote = type === 'sticky_note';
-      const isFreeForm = type === 'freeform';
-      const width = isSection ? 400 : isStickyNote ? 220 : isFreeForm ? 320 : 224;
-      const height = isSection ? 300 : isStickyNote ? 160 : isFreeForm ? 220 : 52;
+      const mode = supportsAppearance(type) ? useAppStore.getState().visualData.canvas.defaultDisplayMode : undefined;
+      const { width, height } = dropSize(type, mode);
 
       const x = position.x - width / 2;
       const y = position.y - height / 2;
@@ -60,8 +60,8 @@ export const useCanvasDrop = (
         y,
         width,
         height,
-        theme: 'white',
-        customStyles: { borderOnly: false },
+        theme: mode && mode !== 'default' ? 'indigo' : 'white',
+        ...(mode && mode !== 'default' ? { displayMode: mode } : { customStyles: { borderOnly: false } }),
         ...(isSection ? { zIndex: -1 } : {})
       };
 
