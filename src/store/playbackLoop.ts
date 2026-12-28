@@ -13,6 +13,7 @@ export function startSimulationLoop(maxTime: number, driver: FrameDriver = { req
     if (previous !== null) {
       const state = useAppStore.getState();
       const next = simulationClock.getTime() + (timestamp - previous) * state.playbackRate;
+      if (simulationClock.reachStop(next)) return;
       if (next >= maxTime) {
         if (!(options.loop ?? state.loopPlayback)) { state.stopPlayback(); return; }
         state.setCurrentTime(0); // Reset active IDs as well as the clock/playhead.

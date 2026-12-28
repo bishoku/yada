@@ -46,3 +46,29 @@ it.each(['light', 'dark', 'nord', 'dracula', 'synthwave', 'retro'] as const)(
     if (theme !== 'light' && theme !== 'dark') expect(classes.add).toHaveBeenCalledWith(`theme-${theme}`);
   },
 );
+
+it('does not write decrypted chat credentials when updating unrelated editor settings', async () => {
+  const stored = {llm:{apiKey:'encrypted',profiles:[{apiKey:'encrypted',toolCalling:false,streaming:true}]},other:3};
+  const load=vi.spyOn(StorageService,'load_preferences').mockResolvedValue(JSON.stringify(stored));
+  const save=vi.spyOn(StorageService,'save_preferences').mockResolvedValue();
+  useAppStore.setState({llmPreferences:{...initial.llmPreferences,apiKey:'plaintext'}});
+  const app = useAppStore.getState();
+  await Promise.all([app.changeTheme('dark'),app.changeLanguage('tr'),app.changeMaxSteps(42)]);
+  expect(load).toHaveBeenCalledTimes(3);
+  for (const [raw] of save.mock.calls) {
+    expect(JSON.parse(raw)).toMatchObject(stored);
+    expect(raw).not.toContain('plaintext');
+  }
+  expect(JSON.parse(save.mock.calls.at(-1)![0])).toMatchObject({language:'tr',theme:'dark',maxSteps:42});
+});
+
+it('retains explicit profile capabilities through a preferences reload', async () => {
+  let raw = '{}';
+  vi.spyOn(StorageService, 'load_preferences').mockImplementation(async () => raw);
+  vi.spyOn(StorageService, 'save_preferences').mockImplementation(async value => { raw = value; });
+  const profile = { id: 'p', name: 'Test', provider: 'openai' as const, apiUrl: '', apiKey: '', model: 'm', toolCalling: false, streaming: true };
+  await initial.saveLlmPreferences({ ...initial.llmPreferences, profiles: [profile], activeProfileId: 'p' });
+  useAppStore.setState({ llmPreferences: initial.llmPreferences });
+  await initial.loadAppPreferences();
+  expect(useAppStore.getState().llmPreferences.profiles).toEqual([profile]);
+});

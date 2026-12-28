@@ -1,3 +1,4 @@
+import { selectionChanged, canvasScope, useChatCanvas } from '../chat/canvasBridge';
 import type { NodeDisplayMode } from '../../types';
 import { persistViewport } from './hooks/persistViewport';
 import { CanvasStart } from './CanvasStart';
@@ -169,6 +170,8 @@ const FlowWrapper: React.FC = () => {
   const currentWorkspacePath = useAppStore((s) => s.currentWorkspace?.path);
   const autoLayoutVersion = useAppStore((s) => s.autoLayoutVersion);
 
+  // Explicit focus during navigation takes precedence over the delayed initial fit.
+  const initialFit = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Auto fitView on diagram open, load, tab switch, or explicit auto-layout
   useEffect(() => {
     if (rfNodes.length > 0) {
@@ -185,9 +188,27 @@ const FlowWrapper: React.FC = () => {
           fitView({ padding: 0.2, duration });
         }
       }, 100);
+      initialFit.current = timer;
       return () => clearTimeout(timer);
     }
   }, [rfNodes.length === 0, activeDiagramId, currentWorkspacePath, autoLayoutVersion, fitView, fitBounds]);
+
+  const chatScope = currentWorkspacePath && activeDiagramId ? canvasScope(currentWorkspacePath, activeDiagramId) : null;
+  const observing = useChatCanvas(s => !!chatScope && s.scope === chatScope && !isReadOnly);
+  const requestedEdge = useChatCanvas(s => observing ? s.edge : null);
+  useEffect(() => {
+    if (!observing) return;
+    selectionChanged({ nodes: rfNodes.filter(n => n.selected), edges: rfEdges.filter(e => e.selected) });
+    if (!requestedEdge) return;
+    // Edges are hydrated after the nodes during navigation.
+    const edge = rfEdges.find(e => e.id === requestedEdge);
+    if (!edge) return;
+    clearTimeout(initialFit.current);
+    useChatCanvas.setState({ edge: null });
+    setRfEdges(edges => edges.map(e => ({ ...e, selected: e.id === requestedEdge })));
+    setRfNodes(nodes => nodes.map(n => ({ ...n, selected: false })));
+    void fitView({ nodes: [{ id: edge.source }, { id: edge.target }], duration: 300 });
+  }, [observing, requestedEdge, rfNodes, rfEdges, fitView, setRfEdges, setRfNodes]);
 
   // Focus on node from external triggers (e.g., SidebarRight)
   useEffect(() => {
@@ -209,6 +230,7 @@ const FlowWrapper: React.FC = () => {
           return { x: v.x, y: v.y };
         };
 
+        clearTimeout(initialFit.current);
         const absPos = getAbsolutePos(focusedNodeId);
         const x = absPos.x + (vn.width ?? 120) / 2;
         const y = absPos.y + (vn.height ?? 80) / 2;

@@ -1,3 +1,4 @@
+import { capabilities } from '../../../services/ai/profiles';
 import { Select, Input } from '../../ui/Field';
 import { useId } from 'react';
 import { ModalSurface } from '../../ui/ModalSurface';
@@ -95,9 +96,9 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
       id: 'openrouter-default',
       name: 'OpenRouter',
       provider: 'openrouter',
-      apiUrl: llmPreferences.apiUrl || 'https://openrouter.ai/api/v1',
-      apiKey: llmPreferences.apiKey || '',
-      model: llmPreferences.model || 'anthropic/claude-3.5-sonnet',
+      apiUrl: 'https://openrouter.ai/api/v1',
+      apiKey: '',
+      model: 'anthropic/claude-3.5-sonnet',
     },
     {
       id: 'openai-default',
@@ -133,12 +134,23 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
     },
   ];
 
-  const profiles: LlmProfile[] = (llmPreferences.profiles && llmPreferences.profiles.length > 0)
-    ? llmPreferences.profiles
-    : defaultProfiles;
-
-  const activeProfileId = llmPreferences.activeProfileId || profiles[0]?.id || 'openrouter-default';
-  const currentProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0];
+  const profiles: LlmProfile[] = llmPreferences.profiles?.length
+    ? llmPreferences.profiles.map(p => ({ ...p, ...capabilities(p) }))
+    : [{
+        id: 'legacy',
+        name: defaultProfiles.find(p => p.provider === llmPreferences.provider)?.name ?? 'Custom',
+        provider: llmPreferences.provider,
+        apiUrl: llmPreferences.apiUrl,
+        apiKey: llmPreferences.apiKey,
+        model: llmPreferences.model,
+        ...capabilities(llmPreferences),
+      },
+      ...defaultProfiles
+        .filter(p => p.provider !== llmPreferences.provider)
+        .map(p => ({ ...p, toolCalling: false, streaming: false })),
+    ];
+  const currentProfile = profiles.find(p => p.id === llmPreferences.activeProfileId) ?? profiles[0];
+  const activeProfileId = currentProfile.id;
 
   const handleSelectProfile = (id: string) => {
     const selected = profiles.find((p) => p.id === id);
@@ -158,7 +170,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
   const handleAddProfile = () => {
     const newId = `profile-${Date.now()}`;
     const newProfile: LlmProfile = {
-      id: newId,
+      id: newId, toolCalling: false, streaming: false,
       name: message(language, "PreferencesModal.newProfile", { value1: profiles.length + 1 }),
       provider: 'openrouter',
       apiUrl: 'https://openrouter.ai/api/v1',
@@ -498,7 +510,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                         }
 
                         handleUpdateCurrentProfile({
-                          provider,
+                          provider, apiKey: '', contextWindow: undefined,
                           apiUrl,
                           model,
                         });
@@ -512,6 +524,27 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                       <option value="ollama">{uiCopy.ollamaLocalOffline}</option>
                       <option value="custom">{uiCopy.customOther}</option>
                     </Select>
+                  </div>
+
+                  <label className="block text-xs font-medium">
+                    {language === 'tr' ? 'Bağlam penceresi (token)' : 'Context window (tokens)'}
+                    <Select className="mt-1 w-full" value={currentProfile.contextWindow ?? ''}
+                      onChange={event => handleUpdateCurrentProfile({ contextWindow: Number(event.target.value) || undefined })}>
+                      <option value="">{language === 'tr' ? 'Varsayılan tahmin' : 'Default estimate'}</option>
+                      {[8192, 16384, 32768, 65536, 131072].map(size => (
+                        <option key={size} value={size}>{size}</option>
+                      ))}
+                    </Select>
+                  </label>
+
+                  <div className="flex gap-5 text-xs">
+                    {(['toolCalling', 'streaming'] as const).map(key => (
+                      <label key={key} className="flex items-center gap-2">
+                        <input type="checkbox" checked={!!currentProfile[key]}
+                          onChange={event => handleUpdateCurrentProfile({ [key]: event.target.checked })} />
+                        {key === 'toolCalling' ? 'Tool Calling' : 'Streaming'}
+                      </label>
+                    ))}
                   </div>
 
                   <div>

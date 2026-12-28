@@ -15,6 +15,21 @@ import { encryptCredential, decryptCredential } from '../../services/ai/cryptoVa
 
 let latestDiagramLoad = 0;
 
+// Serialize read/modify/write so a slower save cannot restore an older profile.
+// UI preferences must preserve the encrypted llm entry already on disk.
+let preferenceWrite = Promise.resolve();
+function persistPreferences(get: () => AppState, llm?: AppState['llmPreferences']) {
+  const next = preferenceWrite.then(async () => {
+    const stored = JSON.parse((await StorageService.load_preferences()) || '{}');
+    const { language, theme, maxSteps } = get();
+    await StorageService.save_preferences(JSON.stringify({
+      ...stored, language, theme, maxSteps, ...(llm ? { llm } : {}),
+    }));
+  });
+  preferenceWrite = next.catch(() => {});
+  return next;
+}
+
 export interface WorkspaceSlice {
   currentWorkspace: WorkspaceMeta | null;
   recentWorkspaces: WorkspaceMeta[];
@@ -131,13 +146,7 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
         profiles: encryptedProfiles,
       };
 
-      const currentPrefStr = await StorageService.load_preferences();
-      const prefObj = JSON.parse(currentPrefStr || '{}');
-      prefObj.language = get().language;
-      prefObj.theme = get().theme;
-      prefObj.maxSteps = get().maxSteps;
-      prefObj.llm = encryptedPrefs;
-      await StorageService.save_preferences(JSON.stringify(prefObj));
+      if (get().llmPreferences === prefs) await persistPreferences(get, encryptedPrefs);
     } catch (err) {
       console.error('Error saving LLM preferences:', err);
     }
@@ -290,6 +299,7 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
         visualData = { layoutEdges: {}, ...diag.visualData };
       } else if (diag.visual) {
          visualData = {
+          ...diag.visual,
           canvas: {
             ...diag.visual.canvas,
             zoom: diag.visual.canvas?.zoom ?? 1,
@@ -314,6 +324,9 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
       simulationClock.reset();
       set({
         activeDiagramId: id,
+        activeNodeProperties: null,
+        activeEdgeProperties: null,
+        focusedNodeId: null,
         openDiagramIds: Array.from(openIds),
         logicalData: migrated.logicalData,
         visualData: migrated.visualData,
@@ -474,13 +487,7 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
 
     try {
       set({ language: lang });
-      const currentPrefStr = await StorageService.load_preferences();
-      const prefObj = JSON.parse(currentPrefStr || '{}');
-      prefObj.language = lang;
-      prefObj.theme = get().theme;
-      prefObj.maxSteps = get().maxSteps;
-      prefObj.llm = get().llmPreferences;
-      await StorageService.save_preferences(JSON.stringify(prefObj));
+      await persistPreferences(get);
     } catch (err) {
       console.error('Error saving language preference:', err);
     }
@@ -490,13 +497,7 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
     try {
       set({ theme });
       applyTheme(theme);
-      const currentPrefStr = await StorageService.load_preferences();
-      const prefObj = JSON.parse(currentPrefStr || '{}');
-      prefObj.language = get().language;
-      prefObj.theme = theme;
-      prefObj.maxSteps = get().maxSteps;
-      prefObj.llm = get().llmPreferences;
-      await StorageService.save_preferences(JSON.stringify(prefObj));
+      await persistPreferences(get);
     } catch (err) {
       console.error('Error saving theme preference:', err);
     }
@@ -505,13 +506,7 @@ export const createWorkspaceSlice: StateCreator<AppState, [], [], WorkspaceSlice
   changeMaxSteps: async (max: number) => {
     try {
       set({ maxSteps: max });
-      const currentPrefStr = await StorageService.load_preferences();
-      const prefObj = JSON.parse(currentPrefStr || '{}');
-      prefObj.language = get().language;
-      prefObj.theme = get().theme;
-      prefObj.maxSteps = max;
-      prefObj.llm = get().llmPreferences;
-      await StorageService.save_preferences(JSON.stringify(prefObj));
+      await persistPreferences(get);
     } catch (err) {
       console.error('Error saving maxSteps preference:', err);
     }

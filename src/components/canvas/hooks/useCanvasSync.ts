@@ -78,17 +78,23 @@ export const useCanvasSync = (
   // Sync refs with store to avoid unnecessary dependency triggers
   // Also reactively sync ReactFlow state when logical nodes/edges or visual annotations change
   useEffect(() => {
+    let hydrate: ReturnType<typeof setTimeout> | undefined;
     const unsub = useAppStore.subscribe((state, prevState) => {
       visualDataRef.current = state.visualData;
       logicalDataRef.current = state.logicalData;
 
-      const nodesChanged =
+      // Element ids are only unique within a document. Never carry a selection
+      // (or a delayed edge hydration) over a tab/workspace change.
+      const changedDocument = state.activeDiagramId !== prevState.activeDiagramId ||
+        state.currentWorkspace?.path !== prevState.currentWorkspace?.path;
+      if (changedDocument) setRfEdges([]);
+      const nodesChanged = changedDocument ||
         state.logicalData.nodes !== prevState.logicalData.nodes ||
         state.visualData.annotations !== prevState.visualData.annotations;
 
       if (nodesChanged) {
         setRfNodes((prevRfNodes) => {
-          const selectedIds = new Set(prevRfNodes.filter((n) => n.selected).map((n) => n.id));
+          const selectedIds = new Set(changedDocument ? [] : prevRfNodes.filter((n) => n.selected).map((n) => n.id));
           const freshNodes = buildRfNodesFromState(state.logicalData, state.visualData);
           return freshNodes.map((n) => ({
             ...n,
@@ -98,10 +104,13 @@ export const useCanvasSync = (
       }
 
       if (
-        state.logicalData.edges !== prevState.logicalData.edges ||
+        changedDocument || state.logicalData.edges !== prevState.logicalData.edges ||
         state.visualData.layoutEdges !== prevState.visualData.layoutEdges
       ) {
-        setTimeout(() => {
+        if (changedDocument) clearTimeout(hydrate);
+        else if (hydrate !== undefined) return;
+        hydrate = setTimeout(() => {
+          hydrate = undefined;
           const freshState = useAppStore.getState();
           setRfEdges(previous => {
             const selected = new Set(previous.filter(edge => edge.selected).map(edge => edge.id));
@@ -110,25 +119,20 @@ export const useCanvasSync = (
         }, 50);
       }
     });
-    return unsub;
+    return () => { clearTimeout(hydrate); unsub(); };
   }, [setRfNodes, setRfEdges]);
 
-  const initialised = useRef(false);
-
-  // ── One-time init from store ───────────────────────────────────────────────
+  // Hydrate the first document. Strict Mode may mount the effect twice.
   useEffect(() => {
-    if (initialised.current) return;
-    initialised.current = true;
-    
     const state = useAppStore.getState();
-    const nodes = buildRfNodesFromState(state.logicalData, state.visualData);
-    const edges = buildRfEdgesFromState(state.logicalData, state.visualData);
-    
-    setRfNodes(nodes);
-    setTimeout(() => {
-      setRfEdges(edges);
+    setRfNodes(buildRfNodesFromState(state.logicalData, state.visualData));
+    const timer = setTimeout(() => {
+      const current = useAppStore.getState();
+      if (state.activeDiagramId === current.activeDiagramId && state.currentWorkspace?.path === current.currentWorkspace?.path && state.logicalData.edges === current.logicalData.edges && state.visualData.layoutEdges === current.visualData.layoutEdges)
+        setRfEdges(buildRfEdgesFromState(current.logicalData, current.visualData));
     }, 50);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => clearTimeout(timer);
+  }, [setRfNodes, setRfEdges]);
 
   // ── Sync node positions on Layout Recalculation / Undo / Redo ──────────────
   useEffect(() => {

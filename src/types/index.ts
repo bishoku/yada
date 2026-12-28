@@ -17,6 +17,9 @@ export interface GoogleUser {
 export type LlmProviderType = 'openrouter' | 'openai' | 'gemini' | 'anthropic' | 'ollama' | 'custom';
 
 export interface LlmProfile {
+  contextWindow?: number;
+  toolCalling?: boolean;
+  streaming?: boolean;
   id: string;
   name: string;
   provider: LlmProviderType;
@@ -35,7 +38,18 @@ export interface LlmPreferences {
   shortTermMemoryLimit?: number;
 }
 
+export interface ChatSource {
+  kind?: 'node' | 'edge' | 'step' | 'note';
+  diagramId: string;
+  diagramName: string;
+  id?: string;
+  name?: string;
+  details?: string;
+}
+
 export interface ChatMessage {
+  sources?: ChatSource[];
+  coverage?: string;
   id: string;
   sender: 'user' | 'assistant' | 'system';
   text: string;
@@ -45,13 +59,6 @@ export interface ChatMessage {
 export interface ChatMemory {
   diagramSummary: string;
   shortTermMessages: ChatMessage[];
-}
-
-export interface DiagramPatchResponse {
-  message: string;
-  updatedLogical?: LogicalDiagram | null;
-  updatedVisual?: VisualDiagram | null;
-  summary?: string | null;
 }
 
 // --- PORT / HANDLE SYSTEM ---

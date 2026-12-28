@@ -12,6 +12,25 @@ type ClockListener = (time: number, isPlaying: boolean) => void;
 class SimulationClock {
   private currentTime = 0;
   private isPlaying = false;
+  private scheduledStop?: { time: number; stop: () => void };
+
+  // Check the unwrapped frame time before the player loops or publishes a tick.
+  scheduleStop(time: number, stop: () => void) {
+    const point = {time, stop};
+    this.scheduledStop = point;
+    return () => { if (this.scheduledStop === point) this.scheduledStop = undefined; };
+  }
+
+  cancelStop() { this.scheduledStop = undefined; }
+
+  reachStop(time: number): boolean {
+    const point = this.scheduledStop;
+    if (!point || time < point.time) return false;
+    this.scheduledStop = undefined;
+    point.stop();
+    return true;
+  }
+
   private listeners: Set<ClockListener> = new Set();
 
   /**
@@ -45,6 +64,7 @@ class SimulationClock {
    * Set playback state.
    */
   setIsPlaying(playing: boolean, emit = true): void {
+    if (!playing) this.scheduledStop = undefined;
     if (this.isPlaying !== playing) {
       this.isPlaying = playing;
       if (emit) {
@@ -67,6 +87,7 @@ class SimulationClock {
    * Reset time to 0.
    */
   reset(): void {
+    this.scheduledStop = undefined;
     this.currentTime = 0;
     this.isPlaying = false;
     this.emit();

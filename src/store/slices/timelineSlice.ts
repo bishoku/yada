@@ -45,11 +45,13 @@ export const createTimelineSlice: StateCreator<AppState, [], [], TimelineSlice> 
   loopPlayback: true,
 
   startPlayback: () => {
+    simulationClock.cancelStop();
     simulationClock.setTime(0);
     simulationClock.setIsPlaying(true);
     set({ isPlaying: true, currentTime: 0, activeSequenceIds: activeSequencesAt(get().schedules, 0), selectedSequenceId: null });
   },
   resumePlayback: () => {
+    simulationClock.cancelStop();
     simulationClock.setIsPlaying(true);
     set({ isPlaying: true, currentTime: simulationClock.getTime(), activeSequenceIds: activeSequencesAt(get().schedules, simulationClock.getTime()) });
   },
@@ -64,6 +66,7 @@ export const createTimelineSlice: StateCreator<AppState, [], [], TimelineSlice> 
   toggleLoopPlayback: () => set((state) => ({ loopPlayback: !state.loopPlayback })),
   
   setCurrentTime: (time) => {
+    simulationClock.cancelStop();
     simulationClock.setTime(time);
     set((state) => {
       const activeSequenceIds = activeSequencesAt(state.schedules, time);
