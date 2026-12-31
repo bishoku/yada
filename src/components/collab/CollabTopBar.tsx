@@ -85,7 +85,7 @@ export const CollabTopBar: React.FC = () => {
   };
 
   return (
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-40 animate-in fade-in slide-in-from-top-4 duration-300 pointer-events-auto">
+    <div className="absolute inset-x-2 top-2 sm:top-4 mx-auto w-fit max-w-[calc(100%-1rem)] z-40 animate-in fade-in slide-in-from-top-4 duration-300 pointer-events-auto">
       {relay.decision === 'pending' && (
         <Dialog role="alertdialog" onClose={decline}
           title={tr ? 'Doğrudan bağlantı kurulamadı' : 'Direct connection unavailable'}
@@ -107,7 +107,7 @@ export const CollabTopBar: React.FC = () => {
           <Button className="mt-5" variant="secondary" onClick={() => void leaveCollabSession()}>{message(language, 'CollabTopBar.leaveSession')}</Button>
         </Dialog>
       )}
-      <div className="bg-slate-900/90 dark:bg-slate-800/90 backdrop-blur-md border border-slate-700/80 rounded-full px-4 py-2 shadow-2xl flex items-center gap-3.5 text-white">
+      <div className="bg-slate-900/90 dark:bg-slate-800/90 backdrop-blur-md border border-slate-700/80 rounded-3xl px-2 sm:px-4 py-2 shadow-2xl flex flex-wrap items-center justify-center gap-2 sm:gap-x-3.5 text-white">
         {/* Live Indicator */}
         <div className="flex items-center gap-2 pr-1">
           <span className="relative flex h-2.5 w-2.5">
@@ -122,12 +122,12 @@ export const CollabTopBar: React.FC = () => {
         <div className="h-4 w-px bg-slate-700" />
 
         {relay.needed && (relay.decision === 'declined' || (relay.decision === 'allowed' && relay.waiting)) && (
-          <span role="status" className="text-xs text-amber-300">{tr ? 'Bazı katılımcılar eşitlenmiyor' : 'Some participants are not syncing'}</span>
+          <span role="status" className="order-last basis-full text-center text-xs text-amber-300">{tr ? 'Bazı katılımcılar eşitlenmiyor' : 'Some participants are not syncing'}</span>
         )}
         {/* User Avatars & Count */}
         <div className="flex items-center gap-1.5">
           <Users className="w-3.5 h-3.5 text-slate-400" />
-          <div className="flex -space-x-1.5 items-center">
+          <div className="hidden sm:flex -space-x-1.5 items-center">
             {/* Host / Self Badge */}
             <div
               className="w-6 h-6 rounded-full border-2 border-slate-900 flex items-center justify-center text-[10px] font-bold text-white shadow-sm"
@@ -167,7 +167,7 @@ export const CollabTopBar: React.FC = () => {
         {/* Copy Invite Link */}
         <button
           onClick={handleCopyLink}
-          className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-xs font-medium text-slate-200 transition-colors"
+          className="flex min-h-8 items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-xs font-medium text-slate-200 transition-colors"
           title={message(language, "CollabTopBar.copyInviteLink")}
         >
           {copied ? (
@@ -186,7 +186,7 @@ export const CollabTopBar: React.FC = () => {
         {/* Leave Button */}
         <button
           onClick={handleLeave}
-          className="p-1.5 rounded-full hover:bg-red-500/20 text-slate-400 hover:text-red-400 transition-colors"
+          className="flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-red-500/20 text-slate-300 hover:text-red-400 transition-colors"
           title={message(language, "CollabTopBar.leaveSession")}
         >
           <LogOut className="w-3.5 h-3.5" />
