@@ -100,7 +100,7 @@ export default defineConfig(async ({ command }) => {
               return 'icons-lucide';
             }
             // Tauri desktop plugins — never used in Confluence
-            if (id.includes('@tauri-apps/') || id.includes('tauri-plugin-oauth')) {
+            if (id.includes('@tauri-apps/')) {
               return 'tauri-plugins';
             }
           }

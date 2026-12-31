@@ -14,12 +14,11 @@ import {
   PanelLeft, PanelRight, PanelBottom,
   Undo, Redo, FileDown, Copy, ChevronDown, Save, Loader2,
   ListOrdered, LayoutDashboard, Grid, Code2,
-  Cloud, CloudUpload, CheckCircle2, AlertCircle, Maximize, Minimize, Lock, MoreHorizontal
+  Maximize, Minimize, Lock, MoreHorizontal
 } from 'lucide-react';
 import { translations } from '../../i18n/translations';
 import { generateDiagramAiSummary } from '../../utils/aiSummary';
 import { StorageService, isTauri } from '../../services/storage';
-import { GoogleDriveService } from '../../services/googleDriveAPI';
 
 // SOLID Subcomponents
 import { SettingsModal } from './topbar/SettingsModal';
@@ -76,11 +75,6 @@ export const TopBar: React.FC<{ compact?: boolean; compactPanel?: CompactPanel |
   const openAlert = useAppStore((s) => s.openAlert);
   const toggleViewMode = useAppStore((s) => s.toggleViewMode);
   const isReadOnly = useAppStore((s) => s.isReadOnly);
-
-  // Google Sync State
-  const googleUser = useAppStore((s) => s.googleUser);
-  const syncState = useAppStore((s) => s.syncState);
-  const hasUnsyncedChanges = useAppStore((s) => s.hasUnsyncedChanges);
 
   const { canCollaborate } = getPlatformCapabilities();
 
@@ -656,55 +650,6 @@ export const TopBar: React.FC<{ compact?: boolean; compactPanel?: CompactPanel |
         )}
 
         <div className="hidden lg:block h-4 w-px bg-slate-200 dark:bg-slate-800" />
-
-        {/* Google Drive */}
-        {import.meta.env.VITE_ENABLE_GOOGLE_SYNC === 'true' && (
-          !googleUser ? (
-            <button
-              onClick={() => GoogleDriveService.signIn()}
-              className="p-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-lg cursor-pointer transition-colors"
-              title={message(language, "TopBar.loginWithGoogle")}
-            >
-              <Cloud className="w-3.5 h-3.5" />
-            </button>
-          ) : (
-            <button
-              onClick={() => GoogleDriveService.uploadToDrive()}
-              disabled={syncState === 'syncing' || (!hasUnsyncedChanges && syncState !== 'error')}
-              className={`flex items-center gap-1 px-1.5 py-1 rounded-lg text-xs cursor-pointer font-semibold transition-colors border ${
-                syncState === 'syncing'
-                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 cursor-not-allowed'
-                  : syncState === 'error'
-                  ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100 dark:bg-red-950/20 dark:text-red-400 dark:border-red-900/50'
-                  : hasUnsyncedChanges
-                  ? 'bg-indigo-50 text-indigo-600 border-indigo-200 hover:bg-indigo-100 dark:bg-indigo-950/30 dark:text-indigo-300 dark:border-indigo-800/50'
-                  : 'bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900/50 cursor-default opacity-80'
-              }`}
-              title={
-                syncState === 'syncing' ? message(language, 'TopBar.syncing') :
-                syncState === 'error' ? message(language, 'TopBar.retry') :
-                hasUnsyncedChanges ? message(language, 'TopBar.push') :
-                message(language, 'TopBar.synced')
-              }
-            >
-              {syncState === 'syncing' ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
-              ) : syncState === 'error' ? (
-                <AlertCircle className="w-3 h-3" />
-              ) : hasUnsyncedChanges ? (
-                <CloudUpload className="w-3 h-3" />
-              ) : (
-                <CheckCircle2 className="w-3 h-3" />
-              )}
-              <span className="hidden xl:inline">
-                {syncState === 'syncing' ? message(language, 'TopBar.syncing') :
-                 syncState === 'error' ? message(language, 'TopBar.retry') :
-                 hasUnsyncedChanges ? message(language, 'TopBar.push') :
-                 message(language, 'TopBar.synced')}
-              </span>
-            </button>
-          )
-        )}
 
         {/* Close */}
         <button

@@ -72,10 +72,14 @@ export interface SignalData {
   data: RTCSessionDescriptionInit | RTCIceCandidateInit;
 }
 
+// The worker relays opaque data room-wide. Targets prevent duplicate
+// application on clients that already received the mutation over WebRTC.
+export type RelayPayload = (CollabMessage | { type: 'RELAY_READY'; senderId: string }) & {relayTargets: string[]};
+
 export interface RelayData {
   type: 'relay';
   fromPeerId: string;
-  data: CollabMessage;
+  data: RelayPayload;
 }
 
 export type ServerToClientSignalingMsg =

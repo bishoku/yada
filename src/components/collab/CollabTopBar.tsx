@@ -1,3 +1,7 @@
+import { useStore } from 'zustand';
+import { collabManager } from '../../services/collab/CollabManager';
+import { Dialog } from '../ui/Dialog';
+import { Button } from '../ui/Button';
 import { message } from '../../i18n/messages';
 import { getPlatformCapabilities } from '../../services/platformCapabilities';
 import React, { useState, useEffect } from 'react';
@@ -16,6 +20,9 @@ export const CollabTopBar: React.FC = () => {
   const language = useAppStore((s) => s.language);
 
 
+  const relay = useStore(collabManager.relay);
+  const tr = language === 'tr';
+  const decline = () => collabManager.decideRelay(relay, false);
   const [copied, setCopied] = useState(false);
 
   // Countdown timer effect
@@ -79,6 +86,27 @@ export const CollabTopBar: React.FC = () => {
 
   return (
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-40 animate-in fade-in slide-in-from-top-4 duration-300 pointer-events-auto">
+      {relay.decision === 'pending' && (
+        <Dialog role="alertdialog" onClose={decline}
+          title={tr ? 'Doğrudan bağlantı kurulamadı' : 'Direct connection unavailable'}
+          description={tr
+            ? 'Bazı katılımcılara doğrudan ulaşılamıyor. İzin verirseniz bu oturum boyunca gerektiğinde diyagramın içeriği, düzenlemeler ve imleç hareketleri Cloudflare sunucusu üzerinden iletilecek. Reddederseniz yalnızca doğrudan bağlanan kişilerle eşitleme yapılır.'
+            : 'Some participants cannot be reached directly. If you allow it, YADA can send diagram content, edits and cursor movements through Cloudflare when needed for this session. Otherwise, only direct connections will sync.'}>
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" autoFocus onClick={decline}>{tr ? 'Yalnızca doğrudan bağlantı' : 'Direct only'}</Button>
+            <Button onClick={() => collabManager.decideRelay(relay, true)}>{tr ? 'Bu oturumda izin ver' : 'Allow for this session'}</Button>
+          </div>
+        </Dialog>
+      )}
+      {relay.awaitingSnapshot && relay.decision !== 'pending' && (
+        <Dialog title={tr ? 'Diyagram bekleniyor' : 'Waiting for the diagram'}
+          description={relay.decision === 'declined'
+            ? (tr ? 'Yalnızca doğrudan bağlantı kullanılacak. Bağlantıyı bekleyebilir veya oturumdan ayrılabilirsiniz.' : 'Direct connections only. Wait for a connection or leave the session.')
+            : (tr ? 'Oturum sahibinin diyagramı henüz ulaşmadı. Bağlantı kurulana kadar düzenleme duraklatıldı.' : 'Editing is paused until the host shares the diagram.')}
+          onClose={() => void leaveCollabSession()}>
+          <Button className="mt-5" variant="secondary" onClick={() => void leaveCollabSession()}>{message(language, 'CollabTopBar.leaveSession')}</Button>
+        </Dialog>
+      )}
       <div className="bg-slate-900/90 dark:bg-slate-800/90 backdrop-blur-md border border-slate-700/80 rounded-full px-4 py-2 shadow-2xl flex items-center gap-3.5 text-white">
         {/* Live Indicator */}
         <div className="flex items-center gap-2 pr-1">
@@ -93,6 +121,9 @@ export const CollabTopBar: React.FC = () => {
 
         <div className="h-4 w-px bg-slate-700" />
 
+        {relay.needed && (relay.decision === 'declined' || (relay.decision === 'allowed' && relay.waiting)) && (
+          <span role="status" className="text-xs text-amber-300">{tr ? 'Bazı katılımcılar eşitlenmiyor' : 'Some participants are not syncing'}</span>
+        )}
         {/* User Avatars & Count */}
         <div className="flex items-center gap-1.5">
           <Users className="w-3.5 h-3.5 text-slate-400" />

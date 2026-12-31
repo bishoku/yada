@@ -1,4 +1,4 @@
-import { ServerToClientSignalingMsg, CollabMessage } from './types';
+import { ServerToClientSignalingMsg, RelayPayload } from './types';
 
 export const DEFAULT_SHARE_URL =
   import.meta.env.VITE_SHARE_API_URL || 'https://yada-share.barishoku.workers.dev';
@@ -105,7 +105,7 @@ export class CollabSignalingClient {
     }
   }
 
-  sendRelay(data: CollabMessage) {
+  sendRelay(data: RelayPayload) {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify({ type: 'relay', data }));
     }

@@ -67,10 +67,9 @@ export const EmbedSnippetModal: React.FC<EmbedSnippetModalProps> = ({ onClose })
   }, [logicalData, visualData, currentView]);
 
   // Handle switching to Cloudflare KV short URL mode
-  const handleSelectCloudMode = async () => {
-    setStorageMode('cloud');
+  const uploadCloudCopy = async () => {
     setError(null);
-    if (cloudRefId) return; // Already uploaded
+    if (cloudRefId || isGenerating) return; // Already uploaded
 
     setIsGenerating(true);
     try {
@@ -251,7 +250,7 @@ export const EmbedSnippetModal: React.FC<EmbedSnippetModalProps> = ({ onClose })
               {/* Option 2: Short URL (Cloudflare KV) */}
               <button
                 type="button"
-                onClick={handleSelectCloudMode}
+                onClick={() => {setStorageMode('cloud'); setError(null);}}
                 className={`p-3 rounded-xl border text-left transition-all relative ${
                   storageMode === 'cloud'
                     ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/30 ring-1 ring-indigo-500/30'
@@ -277,9 +276,15 @@ export const EmbedSnippetModal: React.FC<EmbedSnippetModalProps> = ({ onClose })
             {storageMode === 'cloud' && (
               <div className="mt-2.5 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
-                <span>
-                  {message(language, "EmbedSnippetModal.shortLinksAreHostedTemporarilyOnCloudflare")}
-                </span>
+                <div>
+                  {cloudRefId ? message(language, "EmbedSnippetModal.shortLinksAreHostedTemporarilyOnCloudflare") : <>
+                    <p>{message(language, "ShareModal.uploadPublic")}</p>
+                    <button type="button" disabled={isGenerating} onClick={uploadCloudCopy}
+                      className="yada-button mt-2 bg-indigo-600 text-white disabled:opacity-50">
+                      {message(language, "EmbedSnippetModal.upload")}
+                    </button>
+                  </>}
+                </div>
               </div>
             )}
 

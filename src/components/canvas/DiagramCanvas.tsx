@@ -56,7 +56,6 @@ import {
 
 import { collabManager } from '../../services/collab/CollabManager';
 import { RemoteCursorsOverlay } from './RemoteCursorsOverlay';
-import { CollabTopBar } from '../collab/CollabTopBar';
 
 
 const nodeTypes = { customNode: BaseNode, sectionNode: SectionNode, stickyNoteNode: StickyNoteNode, freeFormNode: FreeFormNode };
@@ -1276,8 +1275,6 @@ const FlowWrapper: React.FC = () => {
       {/* Remote Multiplayer Cursors & Selection Halos */}
       <RemoteCursorsOverlay />
 
-      {/* Floating Collab Session TopBar */}
-      <CollabTopBar />
     </div>
 
   );

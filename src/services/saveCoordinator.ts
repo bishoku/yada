@@ -19,7 +19,6 @@ export function saveCurrentDiagram(force = false): Promise<boolean> {
       const sameDocument = current.currentWorkspace?.path === snapshot.currentWorkspace!.path && current.activeDiagramId === snapshot.activeDiagramId;
       if (sameDocument) {
         if (current.logicalData === snapshot.logicalData && current.visualData === snapshot.visualData) useAppStore.setState({ isDirty: false });
-        if (current.googleUser) useAppStore.setState({ hasUnsyncedChanges: true });
       }
       return true;
     } catch (error) {

@@ -140,10 +140,10 @@ export const StartCollabModal: React.FC = () => {
               <div className="bg-slate-50 dark:bg-slate-900/40 rounded-xl p-3.5 border border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 space-y-1.5">
                 <div className="flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
                   <Sparkles className="w-3.5 h-3.5 text-blue-500" />
-                  {message(language, "StartCollabModal.zeroKnowledgeP2PSecurity")}
+                  {message(language, "Collaboration.connectionTitle")}
                 </div>
                 <p>
-                  {message(language, "StartCollabModal.yourDiagramAndCanvasActionsFlowDirectly")}
+                  {message(language, "Collaboration.connectionInfo")}
                 </p>
               </div>
 

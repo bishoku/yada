@@ -35,8 +35,6 @@
     "allow-is-app-store-build",
     "fs:default",
 
-    "fs:allow-write-file",
-    "oauth:default",
-    "oauth:allow-start"
+    "fs:allow-write-file"
   ]
 }

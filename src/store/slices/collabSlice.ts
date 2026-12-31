@@ -112,8 +112,7 @@ export const createCollabSlice: StateCreator<AppState, [], [], CollabSlice> = (s
     }
 
     const roomId = `collab-${Math.random().toString(36).substring(2, 10)}`;
-    const googleUser = state.googleUser;
-    const name = googleUser?.name || 'Host Architect';
+    const name = 'Host Architect';
     const color = PEER_COLORS[0];
 
     // Lock open diagram tabs strictly to the active diagram
@@ -168,8 +167,14 @@ export const createCollabSlice: StateCreator<AppState, [], [], CollabSlice> = (s
       );
     } catch (_) {}
 
+    get().stopPlayback();
     // Mount persistent workspace and openDiagramIds so DiagramCanvas mounts instantly!
     set({
+      // No content or undo history from the previous workspace may enter a room.
+      logicalData: { schemaVersion: 2, nodes: [], edges: [], sequences: [] },
+      visualData: { canvas: { zoom: 1, pan: { x: 0, y: 0 } }, layoutNodes: {}, layoutEdges: {}, timelines: {} },
+      pastStates: [], futureStates: [], activeNodeProperties: null, activeEdgeProperties: null,
+      selectedSequenceId: null, isDirty: false,
       currentWorkspace: realWs,
       diagrams: [initialDiagram],
       activeDiagramId: initialDiagramId,

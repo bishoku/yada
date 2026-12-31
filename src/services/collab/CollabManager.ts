@@ -1,3 +1,4 @@
+import { createStore } from 'zustand/vanilla';
 import { assertCanCollaborate } from '../platformCapabilities';
 import { CollabMessage, ServerToClientSignalingMsg, OutgoingCollabMessage } from './types';
 import { CollabSignalingClient } from './CollabSignalingClient';
@@ -15,12 +16,23 @@ const RTC_CONFIG: RTCConfiguration = {
 export type RemoteDragListener = (id: string, x: number, y: number, peerId: string) => void;
 export type RemoteDropListener = (id: string, x: number, y: number, peerId: string) => void;
 
-class CollabManagerService {
+type RelayDecision = 'direct' | 'pending' | 'allowed' | 'declined';
+type PeerRoute = {
+  fallback: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+  initialized: boolean;
+  remoteReady?: boolean;
+};
+
+export class CollabManagerService {
+  // This state is local to the participant, never persisted or shared with peers.
+  readonly relay = createStore((): { decision: RelayDecision; needed: boolean; waiting: boolean; awaitingSnapshot: boolean } =>
+    ({ decision: 'direct', needed: false, waiting: false, awaitingSnapshot: false }));
   private signaling: CollabSignalingClient | null = null;
   private peerConnections = new Map<string, RTCPeerConnection>();
   private reliableChannels = new Map<string, RTCDataChannel>();
   private unreliableChannels = new Map<string, RTCDataChannel>();
-  private peerMeta = new Map<string, { name: string; color: string; useRelay: boolean }>();
+  private peerMeta = new Map<string, PeerRoute>();
 
   public myPeerId: string = '';
   public myName: string = 'Architect';
@@ -61,9 +73,13 @@ class CollabManagerService {
       durationMinutes
     );
 
-    this.signaling.onMessage((msg) => this.handleSignalingMessage(msg));
+    const client = this.signaling;
+    client.onMessage((msg) => {
+      if (this.signaling === client) void this.handleSignalingMessage(msg);
+    });
 
-    await this.signaling.connect();
+    await client.connect();
+    if (this.signaling !== client) return;
     this.isActive = true;
   }
 
@@ -73,13 +89,10 @@ class CollabManagerService {
   leaveRoom() {
     this.isActive = false;
 
-    for (const [_, pc] of this.peerConnections) {
-      try { pc.close(); } catch {}
-    }
-    this.peerConnections.clear();
-    this.reliableChannels.clear();
-    this.unreliableChannels.clear();
-    this.peerMeta.clear();
+    for (const id of this.peerMeta.keys()) this.closePeer(id);
+    this.relay.setState({ decision: 'direct', needed: false, waiting: false, awaitingSnapshot: false });
+    this.isHost = false;
+    this.lastDragSent.clear();
 
     if (this.signaling) {
       this.signaling.close();
@@ -96,13 +109,14 @@ class CollabManagerService {
       case 'room_welcome': {
         this.myPeerId = msg.yourPeerId;
         this.isHost = msg.isHost;
+        this.relay.setState({ awaitingSnapshot: !msg.isHost });
 
         useAppStore.getState().setCollabActive(true, this.roomId, this.myPeerId, this.isHost ? 'host' : 'guest');
         useAppStore.getState().setCollabTimeRemaining(msg.timeRemainingMs);
 
         // Add existing peers to store
         for (const p of msg.peers) {
-          this.peerMeta.set(p.peerId, { name: p.name, color: p.color, useRelay: false });
+          this.peerMeta.set(p.peerId, { fallback: false, initialized: false });
           useAppStore.getState().addCollabPeer({
             peerId: p.peerId,
             name: p.name,
@@ -116,28 +130,12 @@ class CollabManagerService {
 
       case 'peer_joined': {
         const { peerId, name, color } = msg.peer;
-        this.peerMeta.set(peerId, { name, color, useRelay: false });
+        this.peerMeta.set(peerId, { fallback: false, initialized: false });
         useAppStore.getState().addCollabPeer({ peerId, name, color });
 
         // Existing peer prepares to receive connection from joining peer
         this.initiatePeerConnection(peerId, false);
 
-        // If we are host, send current snapshot to the newcomer
-        if (this.isHost) {
-          setTimeout(() => {
-            const { logicalData, visualData, activeDiagramId, diagrams, currentWorkspace } = useAppStore.getState();
-            const activeDiagram = diagrams.find((d) => d.id === activeDiagramId);
-            this.sendToPeer(peerId, {
-              type: 'SYNC_SNAPSHOT',
-              logicalData,
-              visualData,
-              diagramId: activeDiagramId || undefined,
-              diagramName: activeDiagram?.name,
-              workspaceName: currentWorkspace?.name,
-              senderId: this.myPeerId,
-            });
-          }, 300);
-        }
         break;
       }
 
@@ -153,7 +151,21 @@ class CollabManagerService {
       }
 
       case 'relay': {
-        // Fallback message relayed via WebSocket
+        // The worker broadcasts to the room. Ignore messages delivered to
+        // other peers (including peers already served by the direct channel).
+        const peer = this.peerMeta.get(msg.fromPeerId);
+        if (!peer || msg.data.senderId !== msg.fromPeerId) break;
+        if (!msg.data.relayTargets?.includes(this.myPeerId)) break;
+        if (msg.data.type === 'RELAY_READY') {
+          if (peer.remoteReady) break;
+          peer.remoteReady = true;
+          if (peer.fallback && this.relay.getState().decision === 'allowed' && this.isHost)
+            this.sendSnapshot(msg.fromPeerId);
+          this.refreshConsent();
+          break;
+        }
+        if (!peer.fallback || !peer.remoteReady || this.relay.getState().decision !== 'allowed') break;
+        if (msg.data.type === 'SYNC_SNAPSHOT' && this.isHost) break;
         this.handleCollabMessage(msg.data);
         break;
       }
@@ -167,35 +179,23 @@ class CollabManagerService {
       return;
     }
 
-    const pc = new RTCPeerConnection(RTC_CONFIG);
+    const peer = this.peerMeta.get(targetPeerId);
+    if (!peer) return;
+    let pc: RTCPeerConnection;
+    try { pc = new RTCPeerConnection(RTC_CONFIG); }
+    catch { this.needRelay(targetPeerId); return; }
     this.peerConnections.set(targetPeerId, pc);
-
+    const current = () => this.peerConnections.get(targetPeerId) === pc;
     pc.onicecandidate = (event) => {
-      if (event.candidate && this.signaling) {
-        this.signaling.sendSignal(targetPeerId, event.candidate.toJSON());
-      }
+      if (current() && event.candidate) this.signaling?.sendSignal(targetPeerId, event.candidate.toJSON());
     };
-
     pc.onconnectionstatechange = () => {
-      console.log(`[CollabManager] Peer ${targetPeerId} connectionState:`, pc.connectionState);
-      if (pc.connectionState === 'connected') {
-        const meta = this.peerMeta.get(targetPeerId);
-        if (meta) meta.useRelay = false;
-      } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-        const meta = this.peerMeta.get(targetPeerId);
-        if (meta) meta.useRelay = true;
-      }
+      if (!current()) return;
+      if (pc.connectionState === 'connected') this.directReady(targetPeerId);
+      else if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) this.needRelay(targetPeerId);
     };
-
-    // Fallback: If not connected within 4s, mark for relay
-    setTimeout(() => {
-      if (pc.connectionState !== 'connected') {
-        const meta = this.peerMeta.get(targetPeerId);
-        if (meta) {
-          meta.useRelay = true;
-          console.warn(`[CollabManager] P2P with ${targetPeerId} not ready after 4s; fallback to WebSocket relay enabled.`);
-        }
-      }
+    peer.timer = setTimeout(() => {
+      if (current() && !this.directChannel(targetPeerId)) this.needRelay(targetPeerId);
     }, 4000);
 
     if (isInitiator) {
@@ -210,13 +210,14 @@ class CollabManagerService {
       pc.createOffer()
         .then((offer) => pc.setLocalDescription(offer))
         .then(() => {
-          if (pc.localDescription && this.signaling) {
+          if (current() && pc.localDescription && this.signaling) {
             this.signaling.sendSignal(targetPeerId, pc.localDescription);
           }
         })
         .catch((err) => console.error('[CollabManager] Error creating offer:', err));
     } else {
       pc.ondatachannel = (event) => {
+        if (!current()) return;
         const channel = event.channel;
         this.setupDataChannel(targetPeerId, channel, channel.label as 'reliable' | 'unreliable');
       };
@@ -224,35 +225,17 @@ class CollabManagerService {
   }
 
   private setupDataChannel(targetPeerId: string, channel: RTCDataChannel, type: 'reliable' | 'unreliable') {
-    if (type === 'reliable') {
-      this.reliableChannels.set(targetPeerId, channel);
-    } else {
-      this.unreliableChannels.set(targetPeerId, channel);
-    }
-
+    const channels = type === 'reliable' ? this.reliableChannels : this.unreliableChannels;
+    channels.set(targetPeerId, channel);
     channel.onopen = () => {
-      console.log(`[CollabManager] ${type} channel opened with ${targetPeerId}`);
-      const meta = this.peerMeta.get(targetPeerId);
-      if (meta) meta.useRelay = false;
-
-      if (this.isHost && type === 'reliable') {
-        const { logicalData, visualData, activeDiagramId, diagrams, currentWorkspace } = useAppStore.getState();
-        const activeDiagram = diagrams.find((d) => d.id === activeDiagramId);
-        this.sendToPeer(targetPeerId, {
-          type: 'SYNC_SNAPSHOT',
-          logicalData,
-          visualData,
-          diagramId: activeDiagramId || undefined,
-          diagramName: activeDiagram?.name,
-          workspaceName: currentWorkspace?.name,
-          senderId: this.myPeerId,
-        });
-      }
+      if (type === 'reliable' && channels.get(targetPeerId) === channel) this.directReady(targetPeerId);
     };
 
     channel.onmessage = (event) => {
+      if (channels.get(targetPeerId) !== channel) return;
       try {
         const data = JSON.parse(event.data) as CollabMessage;
+        if (data.senderId !== targetPeerId || (this.isHost && data.type === 'SYNC_SNAPSHOT')) return;
         this.handleCollabMessage(data);
       } catch (err) {
         console.error('[CollabManager] Error parsing data channel message:', err);
@@ -260,8 +243,9 @@ class CollabManagerService {
     };
 
     channel.onclose = () => {
-      if (type === 'reliable') this.reliableChannels.delete(targetPeerId);
-      else this.unreliableChannels.delete(targetPeerId);
+      if (channels.get(targetPeerId) !== channel) return;
+      channels.delete(targetPeerId);
+      if (type === 'reliable') this.needRelay(targetPeerId);
     };
   }
 
@@ -269,7 +253,8 @@ class CollabManagerService {
     let pc = this.peerConnections.get(fromPeerId);
     if (!pc) {
       this.initiatePeerConnection(fromPeerId, false);
-      pc = this.peerConnections.get(fromPeerId)!;
+      pc = this.peerConnections.get(fromPeerId);
+      if (!pc) return;
     }
 
     try {
@@ -278,7 +263,7 @@ class CollabManagerService {
         if (data.type === 'offer') {
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
-          this.signaling?.sendSignal(fromPeerId, answer);
+          if (this.peerConnections.get(fromPeerId) === pc) this.signaling?.sendSignal(fromPeerId, answer);
         }
       } else if ('candidate' in data) {
         await pc.addIceCandidate(new RTCIceCandidate(data));
@@ -290,19 +275,20 @@ class CollabManagerService {
 
   private closePeer(peerId: string) {
     const pc = this.peerConnections.get(peerId);
-    if (pc) {
-      try { pc.close(); } catch {}
-      this.peerConnections.delete(peerId);
-    }
+    clearTimeout(this.peerMeta.get(peerId)?.timer);
+    this.peerMeta.delete(peerId);
+    this.peerConnections.delete(peerId);
     this.reliableChannels.delete(peerId);
     this.unreliableChannels.delete(peerId);
-    this.peerMeta.delete(peerId);
+    try { pc?.close(); } catch {}
+    this.refreshConsent();
   }
 
   // ── Message Dispatch & Store Synchronization ───────────────────────────────
 
   private handleCollabMessage(msg: CollabMessage) {
     if (msg.senderId === this.myPeerId) return;
+    if (this.relay.getState().awaitingSnapshot && msg.type !== 'SYNC_SNAPSHOT') return;
 
     const store = useAppStore.getState();
 
@@ -349,6 +335,7 @@ class CollabManagerService {
           viewMode: 'freeform',
         });
 
+        this.relay.setState({ awaitingSnapshot: false });
         // Immediately persist snapshot to storage
         (async () => {
           try {
@@ -752,44 +739,98 @@ class CollabManagerService {
 
   // ── Transport Dispatcher (P2P DataChannel vs WebSocket Relay) ───────────────
 
-  private broadcast(msg: CollabMessage, unreliable: boolean) {
-    const raw = JSON.stringify(msg);
-    let sentCount = 0;
-
-    for (const [peerId, meta] of this.peerMeta) {
-      if (meta.useRelay) continue;
-
-      const channel = unreliable ? this.unreliableChannels.get(peerId) : this.reliableChannels.get(peerId);
-      if (channel && channel.readyState === 'open') {
-        try {
-          channel.send(raw);
-          sentCount++;
-        } catch {}
-      }
-    }
-
-    // If any peer uses relay or if no P2P channel succeeded, send via WebSocket relay
-    const hasRelayPeers = Array.from(this.peerMeta.values()).some((m) => m.useRelay);
-    if (hasRelayPeers || sentCount === 0) {
-      this.signaling?.sendRelay(msg);
-    }
+  private directChannel(id: string) {
+    const channel = this.reliableChannels.get(id);
+    const state = this.peerConnections.get(id)?.connectionState;
+    if (channel?.readyState === 'open' && state !== 'failed' && state !== 'disconnected' && state !== 'closed') return channel;
   }
 
-  private sendToPeer(targetPeerId: string, msg: CollabMessage) {
-    const raw = JSON.stringify(msg);
-    const meta = this.peerMeta.get(targetPeerId);
+  private refreshConsent() {
+    const needed = [...this.peerMeta.values()].some(peer => peer.fallback);
+    const waiting = [...this.peerMeta.values()].some(peer => peer.fallback && !peer.remoteReady);
+    const { decision } = this.relay.getState();
+    this.relay.setState({
+      needed, waiting,
+      decision: decision === 'allowed' || decision === 'declined' ? decision : needed ? 'pending' : 'direct',
+    });
+  }
 
-    if (meta && !meta.useRelay) {
-      const channel = this.reliableChannels.get(targetPeerId);
-      if (channel && channel.readyState === 'open') {
-        try {
-          channel.send(raw);
-          return;
-        } catch {}
-      }
+  decideRelay(prompt: ReturnType<typeof this.relay.getState>, allow: boolean) {
+    if (prompt !== this.relay.getState() || prompt.decision !== 'pending' || !this.isActive) return;
+    this.relay.setState({ decision: allow ? 'allowed' : 'declined' });
+    if (allow) for (const [id, peer] of this.peerMeta) if (peer.fallback) this.startRelay(id);
+  }
+
+  private needRelay(id: string) {
+    const peer = this.peerMeta.get(id);
+    if (!peer || peer.fallback) return;
+    peer.fallback = true;
+    this.refreshConsent();
+    if (this.relay.getState().decision === 'allowed') this.startRelay(id);
+  }
+
+  private startRelay(id: string) {
+    // Both sides opt in independently. Never send a document to a peer
+    // still deciding, even if this participant previously approved relay.
+    if (this.relay.getState().decision !== 'allowed') return;
+    this.signaling?.sendRelay({type: 'RELAY_READY', senderId: this.myPeerId, relayTargets: [id]});
+    if (this.isHost && this.peerMeta.get(id)?.remoteReady) this.sendSnapshot(id);
+  }
+
+  private directReady(id: string) {
+    const peer = this.peerMeta.get(id);
+    if (!peer || !this.directChannel(id)) return;
+    clearTimeout(peer.timer);
+    const resync = !peer.initialized || peer.fallback;
+    if (peer.fallback) peer.remoteReady = false;
+    peer.fallback = false;
+    this.refreshConsent();
+    if (this.isHost && resync) this.sendSnapshot(id);
+  }
+
+  private sendSnapshot(id: string) {
+    const peer = this.peerMeta.get(id);
+    if (!peer || !this.isActive) return;
+    const { logicalData, visualData, activeDiagramId, diagrams, currentWorkspace } = useAppStore.getState();
+    const snapshot: CollabMessage = {
+      type: 'SYNC_SNAPSHOT', logicalData, visualData,
+      diagramId: activeDiagramId || undefined,
+      diagramName: diagrams.find(d => d.id === activeDiagramId)?.name,
+      workspaceName: currentWorkspace?.name, senderId: this.myPeerId,
+    };
+    if (peer.fallback) this.relayTo([id], snapshot);
+    else {
+      const channel = this.directChannel(id);
+      if (!channel) return;
+      try { channel.send(JSON.stringify(snapshot)); }
+      catch { this.needRelay(id); return; }
     }
+    peer.initialized = true;
+  }
 
-    this.signaling?.sendRelay(msg);
+  private relayTo(relayTargets: string[], msg: CollabMessage) {
+    if (!this.isActive || !relayTargets.length || this.relay.getState().decision !== 'allowed') return;
+    const ready = relayTargets.filter(id => this.peerMeta.get(id)?.remoteReady);
+    if (ready.length) this.signaling?.sendRelay({ ...msg, relayTargets: ready });
+  }
+
+  private broadcast(msg: CollabMessage, unreliable: boolean) {
+    if (this.relay.getState().awaitingSnapshot) return;
+    const raw = JSON.stringify(msg);
+    const targets: string[] = [];
+    for (const [id, peer] of this.peerMeta) {
+      if (!peer.fallback) {
+        const channel = unreliable ? this.unreliableChannels.get(id) : this.directChannel(id);
+        if (channel?.readyState !== 'open') continue;
+        try { channel.send(raw); continue; }
+        catch {
+          if (unreliable) continue;
+          this.needRelay(id);
+        }
+      }
+      if (peer.fallback) targets.push(id);
+    }
+    this.relayTo(targets, msg);
   }
 
   // ── Drag / Drop Event Subscriptions for React Flow ─────────────────────────

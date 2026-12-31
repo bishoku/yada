@@ -228,20 +228,6 @@ function App({ initialWelcome, preferencesLoaded = false }: {initialWelcome?: ty
       initModalEditorWorkspace();
     }
 
-    // Google Drive Sync — dynamically imported so it doesn't add to initial bundle
-    if (!isForgeMode) {
-      const isGoogleSyncEnabled = import.meta.env.VITE_ENABLE_GOOGLE_SYNC === 'true';
-      if (isGoogleSyncEnabled) {
-        import('./services/googleDriveAPI').then(({ GoogleDriveService }) => {
-          GoogleDriveService.initAuth();
-          const currentUser = useAppStore.getState().googleUser;
-          if (currentUser) {
-            GoogleDriveService.downloadFromDrive().catch(console.error);
-          }
-        }).catch(console.error);
-      }
-    }
-
     startAutoSave();
 
     return () => {

@@ -14,21 +14,8 @@ import { createCollabSlice } from './slices/collabSlice';
 
 import { calculateSchedules, deriveTopologyIndices } from './scheduler';
 
-// Try to load persisted Google User
-let savedGoogleUser = null;
-if (typeof localStorage !== 'undefined') {
-  try {
-    const savedGoogleUserStr = localStorage.getItem('diagramer_google_user');
-    if (savedGoogleUserStr) {
-      const parsed = JSON.parse(savedGoogleUserStr);
-      if (parsed.expiresAt > Date.now()) {
-        savedGoogleUser = parsed;
-      } else {
-        localStorage.removeItem('diagramer_google_user');
-      }
-    }
-  } catch (e) {}
-}
+// Remove cached credentials left by older builds, without touching workspace data.
+try { localStorage.removeItem('diagramer_google_user'); } catch { /* Storage may be unavailable. */ }
 
 export const useAppStore = create<AppState>()((set, get, store) => {
   const wrappedSet: typeof set = (partial, replace) => {
@@ -133,25 +120,6 @@ export const useAppStore = create<AppState>()((set, get, store) => {
       wrappedSet({ alertState: null });
     },
     
-    // Google Drive Sync Initial State
-    googleUser: savedGoogleUser,
-    syncState: 'idle',
-    lastSyncedAt: null,
-    hasUnsyncedChanges: false,
-    
-    setGoogleUser: (user) => {
-      if (typeof localStorage !== 'undefined') {
-        if (user) {
-          localStorage.setItem('diagramer_google_user', JSON.stringify(user));
-        } else {
-          localStorage.removeItem('diagramer_google_user');
-        }
-      }
-      wrappedSet({ googleUser: user });
-    },
-    setSyncState: (state) => wrappedSet({ syncState: state }),
-    setLastSyncedAt: (timestamp) => wrappedSet({ lastSyncedAt: timestamp }),
-    setHasUnsyncedChanges: (hasUnsynced) => wrappedSet({ hasUnsyncedChanges: hasUnsynced }),
   };
 });
 

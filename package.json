@@ -22,7 +22,6 @@
   "dependencies": {
     "@mermaid-js/parser": "0.6.3",
     "@excalidraw/excalidraw": "^0.18.1",
-    "@fabianlars/tauri-plugin-oauth": "^2.1.0",
     "@forge/bridge": "^6.1.1",
     "@tailwindcss/vite": "^4.3.2",
     "@tauri-apps/api": "^2",

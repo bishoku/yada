@@ -142,7 +142,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose }) => {
             {/* Embed Mode Checkbox */}
             <label className="flex items-center gap-3 cursor-pointer select-none">
               <input
-                type="checkbox"
+                type="checkbox" disabled={isGenerating}
                 checked={useEmbed}
                 onChange={(e) => setUseEmbed(e.target.checked)}
                 className="w-5 h-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500 cursor-pointer"
@@ -156,7 +156,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose }) => {
             {/* PIN Protection Checkbox */}
             <label className="flex items-center gap-3 cursor-pointer select-none">
               <input
-                type="checkbox"
+                type="checkbox" disabled={isGenerating}
                 checked={usePin}
                 onChange={(e) => {
                     setUsePin(e.target.checked);
@@ -173,7 +173,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose }) => {
             {usePin && (
               <div className="pl-8 animate-in slide-in-from-top-2">
                 <Input
-                  type="password"
+                  type="password" disabled={isGenerating}
                   value={pin}
                   onChange={(e) => setPin(e.target.value)}
                   placeholder={t.pinPlaceholder}
@@ -216,7 +216,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({ onClose }) => {
                     className="w-full font-mono"
                   />
                 )}
+                {!shareUrl && <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {message(language, usePin ? 'ShareModal.uploadEncrypted' : 'ShareModal.uploadPublic')}
+                </p>}
                 <button
+                  type="button"
                   onClick={handleGenerateAndCopy}
                   disabled={isGenerating || (usePin && pin.length < 4)}
                   className={`w-full px-4 py-2.5 rounded-lg flex items-center justify-center gap-2 font-medium transition-all cursor-pointer

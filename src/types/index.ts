@@ -4,15 +4,6 @@ import { ParticleType } from '../config/particles';
 export type { ParticleType };
 
 
-// --- GOOGLE SYNC ---
-export interface GoogleUser {
-  email: string;
-  name: string;
-  avatar: string;
-  accessToken: string;
-  expiresAt: number;
-}
-
 // --- LLM & AI CHAT ---
 export type LlmProviderType = 'openrouter' | 'openai' | 'gemini' | 'anthropic' | 'ollama' | 'custom';
 
@@ -659,18 +650,6 @@ export interface AppState {
   navigationPending: boolean;
   navigationError: string | null;
   manualSave: () => Promise<boolean>;
-
-  // Google Drive Sync State
-  googleUser: GoogleUser | null;
-  syncState: 'idle' | 'syncing' | 'error' | 'conflict';
-  lastSyncedAt: number | null;
-  hasUnsyncedChanges: boolean;
-
-  // Google Drive Sync Actions
-  setGoogleUser: (user: GoogleUser | null) => void;
-  setSyncState: (state: 'idle' | 'syncing' | 'error' | 'conflict') => void;
-  setLastSyncedAt: (timestamp: number | null) => void;
-  setHasUnsyncedChanges: (hasUnsynced: boolean) => void;
 
   // Confirm/Alert state
   confirmState: {

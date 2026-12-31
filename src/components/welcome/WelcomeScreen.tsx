@@ -20,13 +20,13 @@ import { Toast } from '../ui/Toast';
 export const WelcomeScreen = () => {
   const welcome = useWelcome();
   const {
-    recentWorkspaces, language, theme, changeLanguage, changeTheme, googleUser, t,
+    recentWorkspaces, language, theme, changeLanguage, changeTheme, t,
     name, setName, description, setDescription, error, setError, loading,
     showPrefModal, setShowPrefModal, showImportMenu, setShowImportMenu,
     setImportState, setViewMode, workspaceToDelete, setWorkspaceToDelete,
     workspaceToRename, setWorkspaceToRename, renameName, setRenameName, importConflicts,
     handleExport, handleImport, confirmDelete, handleRenameWorkspace, handleCreate, handleQuickStart,
-    handleLoadRecent, onGoogleSignIn, folder, creating, handleGrantPermission, handleResolveConflicts, handleCancelConflicts,
+    handleLoadRecent, folder, creating, handleGrantPermission, handleResolveConflicts, handleCancelConflicts,
   } = welcome;
   const copy = useExperienceCopy();
   const [showCreate,setShowCreate] = useState(false);
@@ -66,7 +66,7 @@ export const WelcomeScreen = () => {
     </div>
     {showCreate && <Dialog title={t.createWorkspace} onClose={() => { if (!loading) setShowCreate(false); }}>
       {permissionWait}
-      <CreateWorkspaceForm name={name} setName={value => { setName(value); setError(null); }} description={description} setDescription={setDescription} loading={loading} error={error} language={language} onSubmit={handleCreate} onGoogleSignIn={onGoogleSignIn} googleUser={googleUser} />
+      <CreateWorkspaceForm name={name} setName={value => { setName(value); setError(null); }} description={description} setDescription={setDescription} loading={loading} error={error} language={language} onSubmit={handleCreate} />
     </Dialog>}
     <PreferencesModal folderStatus={folder.status} onStorageChange={() => {
       setError(null);

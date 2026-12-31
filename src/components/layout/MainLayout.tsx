@@ -18,6 +18,7 @@ import { Minimize } from 'lucide-react';
 
 const SequenceDiagramCanvas = lazy(() => import('../sequence/SequenceDiagramCanvas').then(m => ({ default: m.SequenceDiagramCanvas })));
 
+import { CollabTopBar } from '../collab/CollabTopBar';
 import { ChatOverlay } from '../chat/ChatOverlay';
 
 export const MainLayout: React.FC = () => {
@@ -103,6 +104,7 @@ export const MainLayout: React.FC = () => {
             <DiagramDashboard />
           ) : (
             <div className="flex-1 min-h-0 relative" style={{ overflow: 'hidden' }}>
+              <CollabTopBar />
               {viewMode === 'freeform' ? (
                 <DiagramCanvas />
               ) : (

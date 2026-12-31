@@ -27,7 +27,6 @@ export const useWelcome = () => {
   const changeLanguage = useAppStore((s) => s.changeLanguage);
   const changeTheme = useAppStore((s) => s.changeTheme);
   const homeExample = useHomeExample(language, theme);
-  const googleUser = useAppStore((s) => s.googleUser);
 
   const t = translations[language];
   const creationPending = useRef(false);
@@ -259,11 +258,6 @@ export const useWelcome = () => {
     }
   };
 
-  const onGoogleSignIn = async () => {
-    const { GoogleDriveService } = await import('../../../services/googleDriveAPI');
-    await GoogleDriveService.signIn();
-  };
-
   return {
     homeExample, recentWorkspaces,
     createWorkspace,
@@ -274,7 +268,6 @@ export const useWelcome = () => {
     theme,
     changeLanguage,
     changeTheme,
-    googleUser,
     t,
     name,
     setName,
@@ -305,7 +298,6 @@ export const useWelcome = () => {
     handleCreate,
     handleQuickStart,
     handleLoadRecent,
-    onGoogleSignIn,
     folder,
     creating,
     handleGrantPermission,

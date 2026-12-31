@@ -22,9 +22,7 @@ export const CollabJoinModal: React.FC = () => {
   const pendingJoinRoomId = useAppStore((s) => s.pendingJoinRoomId);
   const setJoinCollabModalOpen = useAppStore((s) => s.setJoinCollabModalOpen);
   const joinCollabSession = useAppStore((s) => s.joinCollabSession);
-  const googleUser = useAppStore((s) => s.googleUser);
   const language = useAppStore((s) => s.language);
-  const isTr = language === 'tr';
 
   const [name, setName] = useState('');
   const [color, setColor] = useState(PEER_COLORS[0]);
@@ -41,14 +39,9 @@ export const CollabJoinModal: React.FC = () => {
     }
   }, [setJoinCollabModalOpen]);
 
-  // Pre-fill name from Google user or default
   useEffect(() => {
-    if (googleUser?.name) {
-      setName(googleUser.name);
-    } else if (!name) {
-      setName(message(language, "CollabJoinModal.guestArchitect"));
-    }
-  }, [googleUser, isTr]);
+    setName(current => current || message(language, "CollabJoinModal.guestArchitect"));
+  }, [language]);
 
   if (!isOpen || !pendingJoinRoomId || !getPlatformCapabilities().canCollaborate) return null;
 
@@ -97,7 +90,7 @@ export const CollabJoinModal: React.FC = () => {
             {message(language, "CollabJoinModal.youAreInvitedToCollaborate")}
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {message(language, "CollabJoinModal.editAndDrawDiagramsInRealTime")}
+            {message(language, "Collaboration.connectionInfo")}
           </p>
         </div>
 
