@@ -1,0 +1,586 @@
+{
+  "schemaVersion": 2,
+  "logicalData": {
+    "schemaVersion": 2,
+    "nodes": [
+      {
+        "id": "shopper",
+        "name": "Shopper",
+        "type": "client"
+      },
+      {
+        "id": "orders",
+        "name": "Orders",
+        "type": "server"
+      },
+      {
+        "id": "db",
+        "name": "Orders + outbox",
+        "type": "database"
+      },
+      {
+        "id": "relay",
+        "name": "Polling relay",
+        "type": "server"
+      },
+      {
+        "id": "broker",
+        "name": "Event broker",
+        "type": "queue"
+      },
+      {
+        "id": "consumer",
+        "name": "Consumer",
+        "type": "server"
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-order-request",
+        "sourceId": "shopper",
+        "targetId": "orders",
+        "protocol": "Place order",
+        "description": "Place order",
+        "isAsync": false
+      },
+      {
+        "id": "edge-commit",
+        "sourceId": "orders",
+        "targetId": "db",
+        "protocol": "Commit order + event",
+        "description": "Commit order + event",
+        "isAsync": false
+      },
+      {
+        "id": "edge-accepted",
+        "sourceId": "orders",
+        "targetId": "shopper",
+        "protocol": "Order accepted",
+        "description": "Order accepted",
+        "isAsync": false
+      },
+      {
+        "id": "edge-relay-read",
+        "sourceId": "relay",
+        "targetId": "db",
+        "protocol": "Read pending events",
+        "description": "Read pending events",
+        "isAsync": false
+      },
+      {
+        "id": "edge-event-publish",
+        "sourceId": "relay",
+        "targetId": "broker",
+        "protocol": "Publish event",
+        "description": "Publish event",
+        "isAsync": true
+      },
+      {
+        "id": "edge-mark-published",
+        "sourceId": "relay",
+        "targetId": "db",
+        "protocol": "Mark published",
+        "description": "Mark published",
+        "isAsync": false
+      },
+      {
+        "id": "edge-consume",
+        "sourceId": "broker",
+        "targetId": "consumer",
+        "protocol": "Deliver event",
+        "description": "Deliver event",
+        "isAsync": true
+      }
+    ],
+    "sequences": [
+      {
+        "id": "order-request",
+        "edgeId": "edge-order-request",
+        "stepNumber": 1,
+        "isAsync": false,
+        "isRoundTrip": false
+      },
+      {
+        "id": "commit",
+        "edgeId": "edge-commit",
+        "stepNumber": 2,
+        "isAsync": false,
+        "isRoundTrip": true
+      },
+      {
+        "id": "accepted",
+        "edgeId": "edge-accepted",
+        "stepNumber": 3,
+        "isAsync": false,
+        "isRoundTrip": false
+      },
+      {
+        "id": "relay-read",
+        "edgeId": "edge-relay-read",
+        "stepNumber": 4,
+        "isAsync": false,
+        "isRoundTrip": true
+      },
+      {
+        "id": "event-publish",
+        "edgeId": "edge-event-publish",
+        "stepNumber": 5,
+        "isAsync": true,
+        "isRoundTrip": false
+      },
+      {
+        "id": "mark-published",
+        "edgeId": "edge-mark-published",
+        "stepNumber": 6,
+        "isAsync": false,
+        "isRoundTrip": false
+      },
+      {
+        "id": "consume",
+        "edgeId": "edge-consume",
+        "stepNumber": 7,
+        "isAsync": true,
+        "isRoundTrip": false
+      }
+    ]
+  },
+  "visualData": {
+    "canvas": {
+      "defaultDisplayMode": "card",
+      "zoom": 1,
+      "pan": {
+        "x": 0,
+        "y": 0
+      },
+      "gridVisible": true
+    },
+    "layoutNodes": {
+      "shopper": {
+        "id": "shopper",
+        "x": 0,
+        "y": 210,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#5046e5",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "chrome",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "orders": {
+        "id": "orders",
+        "x": 280,
+        "y": 210,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#5046e5",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "spring",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "db": {
+        "id": "db",
+        "x": 560,
+        "y": 210,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#b96816",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "postgresql",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          },
+          {
+            "id": "right:25",
+            "side": "right",
+            "offset": 25
+          },
+          {
+            "id": "right:75",
+            "side": "right",
+            "offset": 75
+          }
+        ]
+      },
+      "relay": {
+        "id": "relay",
+        "x": 850,
+        "y": 210,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#b96816",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "go",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          },
+          {
+            "id": "left:25",
+            "side": "left",
+            "offset": 25
+          },
+          {
+            "id": "left:75",
+            "side": "left",
+            "offset": 75
+          }
+        ]
+      },
+      "broker": {
+        "id": "broker",
+        "x": 850,
+        "y": 475,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#00866b",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "kafka",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "consumer": {
+        "id": "consumer",
+        "x": 560,
+        "y": 475,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#00866b",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "nodejs",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "atomic-note": {
+        "id": "atomic-note",
+        "x": 25,
+        "y": 10,
+        "width": 300,
+        "height": 125
+      },
+      "dedupe-note": {
+        "id": "dedupe-note",
+        "x": 25,
+        "y": 470,
+        "width": 300,
+        "height": 125
+      }
+    },
+    "layoutEdges": {
+      "edge-order-request": {
+        "id": "edge-order-request",
+        "sourceHandle": "right:50",
+        "targetHandle": "left:50",
+        "color": "#5046e5",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot"
+      },
+      "edge-commit": {
+        "id": "edge-commit",
+        "sourceHandle": "right:50",
+        "targetHandle": "left:50",
+        "color": "#b96816",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot"
+      },
+      "edge-accepted": {
+        "id": "edge-accepted",
+        "sourceHandle": "bottom:50",
+        "targetHandle": "bottom:50",
+        "color": "#5046e5",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot"
+      },
+      "edge-relay-read": {
+        "id": "edge-relay-read",
+        "sourceHandle": "left:25",
+        "targetHandle": "right:25",
+        "color": "#b96816",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot"
+      },
+      "edge-event-publish": {
+        "id": "edge-event-publish",
+        "sourceHandle": "bottom:50",
+        "targetHandle": "top:50",
+        "color": "#00866b",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "dashed",
+        "particleType": "envelope"
+      },
+      "edge-mark-published": {
+        "id": "edge-mark-published",
+        "sourceHandle": "left:75",
+        "targetHandle": "right:75",
+        "color": "#b96816",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot"
+      },
+      "edge-consume": {
+        "id": "edge-consume",
+        "sourceHandle": "left:50",
+        "targetHandle": "right:50",
+        "color": "#00866b",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "dashed",
+        "particleType": "envelope"
+      }
+    },
+    "timelines": {
+      "order-request": {
+        "sequenceId": "order-request",
+        "duration": 1000,
+        "delay": 0,
+        "absoluteDelay": true
+      },
+      "commit": {
+        "sequenceId": "commit",
+        "duration": 1400,
+        "delay": 1000,
+        "absoluteDelay": true,
+        "animationMode": "roundTrip",
+        "internalProcess": {
+          "text": "One local DB transaction",
+          "duration": 1800
+        }
+      },
+      "accepted": {
+        "sequenceId": "accepted",
+        "duration": 1000,
+        "delay": 4200,
+        "absoluteDelay": true
+      },
+      "relay-read": {
+        "sequenceId": "relay-read",
+        "duration": 1200,
+        "delay": 5600,
+        "absoluteDelay": true,
+        "animationMode": "roundTrip",
+        "internalProcess": {
+          "text": "Select unpublished rows",
+          "duration": 1800
+        }
+      },
+      "event-publish": {
+        "sequenceId": "event-publish",
+        "duration": 1200,
+        "delay": 8600,
+        "absoluteDelay": true
+      },
+      "mark-published": {
+        "sequenceId": "mark-published",
+        "duration": 1000,
+        "delay": 9800,
+        "absoluteDelay": true
+      },
+      "consume": {
+        "sequenceId": "consume",
+        "duration": 1200,
+        "delay": 10000,
+        "absoluteDelay": true
+      }
+    },
+    "annotations": {
+      "atomic-note": {
+        "id": "atomic-note",
+        "header": "Atomic local write",
+        "body": "Orders and the outbox row commit\nin the same PostgreSQL transaction.",
+        "style": {
+          "backgroundColor": "#ffffff",
+          "borderColor": "#b96816",
+          "textColor": "#334155",
+          "fontFamily": "Plus Jakarta Sans",
+          "fontSize": 13,
+          "borderRadius": 10,
+          "opacity": 1
+        },
+        "startTime": 0,
+        "endTime": 99999,
+        "alwaysVisible": true
+      },
+      "dedupe-note": {
+        "id": "dedupe-note",
+        "header": "Delivery can repeat",
+        "body": "A polling relay publishes later.\nConsumers deduplicate event IDs.",
+        "style": {
+          "backgroundColor": "#ffffff",
+          "borderColor": "#00866b",
+          "textColor": "#334155",
+          "fontFamily": "Plus Jakarta Sans",
+          "fontSize": 13,
+          "borderRadius": 10,
+          "opacity": 1
+        },
+        "startTime": 0,
+        "endTime": 99999,
+        "alwaysVisible": true
+      }
+    }
+  }
+}

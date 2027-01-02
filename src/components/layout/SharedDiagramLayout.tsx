@@ -1,3 +1,4 @@
+import { useShowcasePlaybackBridge } from '../../features/showcase/playbackBridge';
 import { useUiCopy } from '../../i18n/useUiCopy';
 import React, { useEffect, useRef, lazy, Suspense } from 'react';
 import { SharedTopBar } from './SharedTopBar';
@@ -19,6 +20,8 @@ export const SharedDiagramLayout: React.FC = () => {
     window.location.href.includes('embed=true') ||
     window.location.href.includes('mode=embed') ||
     window.location.href.includes('embed=1');
+
+  useShowcasePlaybackBridge(isEmbed);
 
   // Auto-start simulation in embed mode
   useEffect(() => {

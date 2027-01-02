@@ -1,0 +1,506 @@
+{
+  "schemaVersion": 2,
+  "logicalData": {
+    "schemaVersion": 2,
+    "nodes": [
+      {
+        "id": "shop",
+        "type": "client",
+        "name": "Shopper"
+      },
+      {
+        "id": "cmd",
+        "type": "server",
+        "name": "Commands"
+      },
+      {
+        "id": "write",
+        "type": "database",
+        "name": "Write store"
+      },
+      {
+        "id": "events",
+        "type": "queue",
+        "name": "Order queue"
+      },
+      {
+        "id": "worker",
+        "type": "server",
+        "name": "Projector"
+      },
+      {
+        "id": "view",
+        "type": "database",
+        "name": "Read model"
+      },
+      {
+        "id": "query",
+        "type": "server",
+        "name": "Queries"
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge1",
+        "sourceId": "shop",
+        "targetId": "cmd",
+        "isAsync": false,
+        "protocol": "Place order",
+        "description": "Place order"
+      },
+      {
+        "id": "edge2",
+        "sourceId": "cmd",
+        "targetId": "write",
+        "isAsync": false,
+        "protocol": "Save order",
+        "description": "Save order"
+      },
+      {
+        "id": "edge3",
+        "sourceId": "cmd",
+        "targetId": "events",
+        "isAsync": true,
+        "protocol": "Order placed",
+        "description": "Publish OrderPlaced"
+      },
+      {
+        "id": "edge4",
+        "sourceId": "events",
+        "targetId": "worker",
+        "isAsync": false,
+        "protocol": "Deliver event",
+        "description": "Deliver OrderPlaced"
+      },
+      {
+        "id": "edge5",
+        "sourceId": "worker",
+        "targetId": "view",
+        "isAsync": false,
+        "protocol": "Update view",
+        "description": "Update order history"
+      },
+      {
+        "id": "edge6",
+        "sourceId": "shop",
+        "targetId": "query",
+        "isAsync": false,
+        "protocol": "Get history",
+        "description": "Get order history"
+      },
+      {
+        "id": "edge7",
+        "sourceId": "query",
+        "targetId": "view",
+        "isAsync": false,
+        "protocol": "List orders",
+        "description": "List orders"
+      }
+    ],
+    "sequences": [
+      {
+        "id": "step1",
+        "edgeId": "edge1",
+        "stepNumber": 1,
+        "isAsync": false,
+        "isRoundTrip": false
+      },
+      {
+        "id": "step2",
+        "edgeId": "edge2",
+        "stepNumber": 2,
+        "isAsync": false,
+        "isRoundTrip": false
+      },
+      {
+        "id": "step3",
+        "edgeId": "edge3",
+        "stepNumber": 3,
+        "isAsync": true,
+        "isRoundTrip": false
+      },
+      {
+        "id": "step4",
+        "edgeId": "edge4",
+        "stepNumber": 4,
+        "isAsync": false,
+        "isRoundTrip": false
+      },
+      {
+        "id": "step5",
+        "edgeId": "edge5",
+        "stepNumber": 5,
+        "isAsync": false,
+        "isRoundTrip": false
+      },
+      {
+        "id": "step6",
+        "edgeId": "edge6",
+        "stepNumber": 6,
+        "isAsync": false,
+        "isRoundTrip": false
+      },
+      {
+        "id": "step7",
+        "edgeId": "edge7",
+        "stepNumber": 7,
+        "isAsync": false,
+        "isRoundTrip": false
+      }
+    ]
+  },
+  "visualData": {
+    "canvas": {
+      "defaultDisplayMode": "card",
+      "zoom": 1,
+      "pan": {
+        "x": 0,
+        "y": 0
+      },
+      "gridVisible": true
+    },
+    "layoutNodes": {
+      "shop": {
+        "id": "shop",
+        "x": 0,
+        "y": 0,
+        "theme": "#344564",
+        "displayMode": "card",
+        "width": 134,
+        "height": 100,
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "cmd": {
+        "id": "cmd",
+        "x": 345,
+        "y": 0,
+        "theme": "#5046e5",
+        "displayMode": "card",
+        "width": 134,
+        "height": 100,
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "write": {
+        "id": "write",
+        "x": 690,
+        "y": 0,
+        "theme": "#5046e5",
+        "displayMode": "card",
+        "width": 134,
+        "height": 100,
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "events": {
+        "id": "events",
+        "x": 345,
+        "y": 217,
+        "theme": "#c06412",
+        "displayMode": "card",
+        "width": 134,
+        "height": 100,
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "worker": {
+        "id": "worker",
+        "x": 690,
+        "y": 217,
+        "theme": "#c06412",
+        "displayMode": "card",
+        "width": 134,
+        "height": 100,
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "view": {
+        "id": "view",
+        "x": 690,
+        "y": 434,
+        "theme": "#00866b",
+        "displayMode": "card",
+        "width": 134,
+        "height": 100,
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "query": {
+        "id": "query",
+        "x": 0,
+        "y": 434,
+        "theme": "#00866b",
+        "displayMode": "card",
+        "width": 134,
+        "height": 100,
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      }
+    },
+    "layoutEdges": {
+      "edge1": {
+        "id": "edge1",
+        "sourceHandle": "right:50",
+        "targetHandle": "left:50",
+        "color": "#5046e5",
+        "showArrow": true,
+        "arrowEnd": "open",
+        "strokeWidth": 2,
+        "particleType": "dot",
+        "connectionType": "straight",
+        "lineStyle": "solid"
+      },
+      "edge2": {
+        "id": "edge2",
+        "sourceHandle": "right:50",
+        "targetHandle": "left:50",
+        "color": "#5046e5",
+        "showArrow": true,
+        "arrowEnd": "open",
+        "strokeWidth": 2,
+        "particleType": "dot",
+        "connectionType": "straight",
+        "lineStyle": "solid"
+      },
+      "edge3": {
+        "id": "edge3",
+        "sourceHandle": "bottom:50",
+        "targetHandle": "top:50",
+        "color": "#c06412",
+        "showArrow": true,
+        "arrowEnd": "open",
+        "strokeWidth": 2,
+        "particleType": "envelope",
+        "connectionType": "straight",
+        "lineStyle": "dashed"
+      },
+      "edge4": {
+        "id": "edge4",
+        "sourceHandle": "right:50",
+        "targetHandle": "left:50",
+        "color": "#c06412",
+        "showArrow": true,
+        "arrowEnd": "open",
+        "strokeWidth": 2,
+        "particleType": "envelope",
+        "connectionType": "straight",
+        "lineStyle": "dashed"
+      },
+      "edge5": {
+        "id": "edge5",
+        "sourceHandle": "bottom:50",
+        "targetHandle": "top:50",
+        "color": "#c06412",
+        "showArrow": true,
+        "arrowEnd": "open",
+        "strokeWidth": 2,
+        "particleType": "dot",
+        "connectionType": "straight",
+        "lineStyle": "solid"
+      },
+      "edge6": {
+        "id": "edge6",
+        "sourceHandle": "bottom:50",
+        "targetHandle": "top:50",
+        "color": "#00866b",
+        "showArrow": true,
+        "arrowEnd": "open",
+        "strokeWidth": 2,
+        "particleType": "dot",
+        "connectionType": "straight",
+        "lineStyle": "solid"
+      },
+      "edge7": {
+        "id": "edge7",
+        "sourceHandle": "right:50",
+        "targetHandle": "left:50",
+        "color": "#00866b",
+        "showArrow": true,
+        "arrowEnd": "open",
+        "strokeWidth": 2,
+        "particleType": "dot",
+        "connectionType": "straight",
+        "lineStyle": "solid"
+      }
+    },
+    "timelines": {
+      "step1": {
+        "sequenceId": "step1",
+        "duration": 1500,
+        "delay": 0
+      },
+      "step2": {
+        "sequenceId": "step2",
+        "duration": 1300,
+        "delay": 0
+      },
+      "step3": {
+        "sequenceId": "step3",
+        "duration": 1300,
+        "delay": 1400
+      },
+      "step4": {
+        "sequenceId": "step4",
+        "duration": 1400,
+        "delay": 4000
+      },
+      "step5": {
+        "sequenceId": "step5",
+        "duration": 1300,
+        "delay": 0
+      },
+      "step6": {
+        "sequenceId": "step6",
+        "duration": 1350,
+        "delay": 4300,
+        "absoluteDelay": true
+      },
+      "step7": {
+        "sequenceId": "step7",
+        "duration": 1800,
+        "delay": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,443 @@
+{
+  "schemaVersion": 2,
+  "logicalData": {
+    "schemaVersion": 2,
+    "nodes": [
+      {
+        "id": "producer",
+        "name": "Producer",
+        "type": "server"
+      },
+      {
+        "id": "queue",
+        "name": "Job queue",
+        "type": "queue"
+      },
+      {
+        "id": "worker",
+        "name": "Worker",
+        "type": "server"
+      },
+      {
+        "id": "dlq",
+        "name": "Dead-letter queue",
+        "type": "queue"
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-publish",
+        "sourceId": "producer",
+        "targetId": "queue",
+        "protocol": "Publish job",
+        "description": "Publish job",
+        "isAsync": true
+      },
+      {
+        "id": "edge-attempt-1",
+        "sourceId": "queue",
+        "targetId": "worker",
+        "protocol": "Deliver job",
+        "description": "Deliver job",
+        "isAsync": true
+      },
+      {
+        "id": "edge-reject-1",
+        "sourceId": "worker",
+        "targetId": "queue",
+        "protocol": "Reject delivery",
+        "description": "Reject delivery",
+        "isAsync": false
+      },
+      {
+        "id": "edge-dead-letter",
+        "sourceId": "queue",
+        "targetId": "dlq",
+        "protocol": "Move after 3 failures",
+        "description": "Move after 3 failures",
+        "isAsync": true
+      }
+    ],
+    "sequences": [
+      {
+        "id": "publish",
+        "edgeId": "edge-publish",
+        "stepNumber": 1,
+        "isAsync": true,
+        "isRoundTrip": false
+      },
+      {
+        "id": "attempt-1",
+        "edgeId": "edge-attempt-1",
+        "stepNumber": 2,
+        "isAsync": true,
+        "isRoundTrip": false
+      },
+      {
+        "id": "reject-1",
+        "edgeId": "edge-reject-1",
+        "stepNumber": 3,
+        "isAsync": false,
+        "isRoundTrip": false
+      },
+      {
+        "id": "attempt-2",
+        "edgeId": "edge-attempt-1",
+        "stepNumber": 4,
+        "isAsync": true
+      },
+      {
+        "id": "reject-2",
+        "edgeId": "edge-reject-1",
+        "stepNumber": 5,
+        "isAsync": false
+      },
+      {
+        "id": "attempt-3",
+        "edgeId": "edge-attempt-1",
+        "stepNumber": 6,
+        "isAsync": true
+      },
+      {
+        "id": "reject-3",
+        "edgeId": "edge-reject-1",
+        "stepNumber": 7,
+        "isAsync": false
+      },
+      {
+        "id": "dead-letter",
+        "edgeId": "edge-dead-letter",
+        "stepNumber": 8,
+        "isAsync": true,
+        "isRoundTrip": false
+      }
+    ]
+  },
+  "visualData": {
+    "canvas": {
+      "defaultDisplayMode": "card",
+      "zoom": 1,
+      "pan": {
+        "x": 0,
+        "y": 0
+      },
+      "gridVisible": true
+    },
+    "layoutNodes": {
+      "producer": {
+        "id": "producer",
+        "x": 0,
+        "y": 200,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#5046e5",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "nodejs",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "queue": {
+        "id": "queue",
+        "x": 320,
+        "y": 200,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#b96816",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "rabbitmq",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          },
+          {
+            "id": "right:25",
+            "side": "right",
+            "offset": 25
+          },
+          {
+            "id": "right:75",
+            "side": "right",
+            "offset": 75
+          }
+        ]
+      },
+      "worker": {
+        "id": "worker",
+        "x": 660,
+        "y": 200,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#c43c56",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "go",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          },
+          {
+            "id": "left:25",
+            "side": "left",
+            "offset": 25
+          },
+          {
+            "id": "left:75",
+            "side": "left",
+            "offset": 75
+          }
+        ]
+      },
+      "dlq": {
+        "id": "dlq",
+        "x": 660,
+        "y": 440,
+        "width": 190,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#c43c56",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "rabbitmq",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "retry-note": {
+        "id": "retry-note",
+        "x": 15,
+        "y": 10,
+        "width": 300,
+        "height": 125
+      },
+      "dlq-note": {
+        "id": "dlq-note",
+        "x": 15,
+        "y": 445,
+        "width": 300,
+        "height": 125
+      }
+    },
+    "layoutEdges": {
+      "edge-publish": {
+        "id": "edge-publish",
+        "sourceHandle": "right:50",
+        "targetHandle": "left:50",
+        "color": "#5046e5",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "dashed",
+        "particleType": "envelope"
+      },
+      "edge-attempt-1": {
+        "id": "edge-attempt-1",
+        "sourceHandle": "right:25",
+        "targetHandle": "left:25",
+        "color": "#b96816",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "dashed",
+        "particleType": "envelope"
+      },
+      "edge-reject-1": {
+        "id": "edge-reject-1",
+        "sourceHandle": "left:75",
+        "targetHandle": "right:75",
+        "color": "#c43c56",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot"
+      },
+      "edge-dead-letter": {
+        "id": "edge-dead-letter",
+        "sourceHandle": "bottom:50",
+        "targetHandle": "left:50",
+        "color": "#c43c56",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "dashed",
+        "particleType": "envelope"
+      }
+    },
+    "timelines": {
+      "publish": {
+        "sequenceId": "publish",
+        "duration": 1100,
+        "delay": 0,
+        "absoluteDelay": true
+      },
+      "attempt-1": {
+        "sequenceId": "attempt-1",
+        "duration": 1200,
+        "delay": 1100,
+        "absoluteDelay": true
+      },
+      "reject-1": {
+        "sequenceId": "reject-1",
+        "duration": 900,
+        "delay": 2300,
+        "absoluteDelay": true
+      },
+      "attempt-2": {
+        "sequenceId": "attempt-2",
+        "absoluteDelay": true,
+        "delay": 4600,
+        "duration": 1200
+      },
+      "reject-2": {
+        "sequenceId": "reject-2",
+        "absoluteDelay": true,
+        "delay": 5800,
+        "duration": 900
+      },
+      "attempt-3": {
+        "sequenceId": "attempt-3",
+        "absoluteDelay": true,
+        "delay": 8700,
+        "duration": 1200
+      },
+      "reject-3": {
+        "sequenceId": "reject-3",
+        "absoluteDelay": true,
+        "delay": 9900,
+        "duration": 900
+      },
+      "dead-letter": {
+        "sequenceId": "dead-letter",
+        "duration": 1200,
+        "delay": 10800,
+        "absoluteDelay": true
+      }
+    },
+    "annotations": {
+      "retry-note": {
+        "id": "retry-note",
+        "header": "Bounded retries",
+        "body": "Try up to three times.\nWait between failed deliveries.",
+        "style": {
+          "backgroundColor": "#ffffff",
+          "borderColor": "#b96816",
+          "textColor": "#334155",
+          "fontFamily": "Plus Jakarta Sans",
+          "fontSize": 13,
+          "borderRadius": 10,
+          "opacity": 1
+        },
+        "startTime": 0,
+        "endTime": 99999,
+        "alwaysVisible": true
+      },
+      "dlq-note": {
+        "id": "dlq-note",
+        "header": "Inspect and recover",
+        "body": "The failed job moves to the DLQ.\nIt is not discarded or auto-replayed.",
+        "style": {
+          "backgroundColor": "#ffffff",
+          "borderColor": "#c43c56",
+          "textColor": "#334155",
+          "fontFamily": "Plus Jakarta Sans",
+          "fontSize": 13,
+          "borderRadius": 10,
+          "opacity": 1
+        },
+        "startTime": 0,
+        "endTime": 99999,
+        "alwaysVisible": true
+      }
+    }
+  }
+}

@@ -1,0 +1,462 @@
+{
+  "schemaVersion": 2,
+  "logicalData": {
+    "schemaVersion": 2,
+    "nodes": [
+      {
+        "id": "client",
+        "name": "Shopper",
+        "type": "client"
+      },
+      {
+        "id": "api",
+        "name": "Product API",
+        "type": "server"
+      },
+      {
+        "id": "cache",
+        "name": "Redis cache",
+        "type": "cache"
+      },
+      {
+        "id": "db",
+        "name": "Product DB",
+        "type": "database"
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-miss-request",
+        "sourceId": "client",
+        "targetId": "api",
+        "protocol": "Get product · miss",
+        "description": "Get product · miss",
+        "isAsync": false
+      },
+      {
+        "id": "edge-cache-miss",
+        "sourceId": "api",
+        "targetId": "cache",
+        "protocol": "Lookup · miss",
+        "description": "Lookup · miss",
+        "isAsync": false
+      },
+      {
+        "id": "edge-database-read",
+        "sourceId": "api",
+        "targetId": "db",
+        "protocol": "Load product",
+        "description": "Load product",
+        "isAsync": false
+      },
+      {
+        "id": "edge-cache-fill",
+        "sourceId": "api",
+        "targetId": "cache",
+        "protocol": "Populate cache",
+        "description": "Populate cache",
+        "isAsync": false
+      },
+      {
+        "id": "edge-hit-request",
+        "sourceId": "client",
+        "targetId": "api",
+        "protocol": "Get product · hit",
+        "description": "Get product · hit",
+        "isAsync": false
+      },
+      {
+        "id": "edge-cache-hit",
+        "sourceId": "api",
+        "targetId": "cache",
+        "protocol": "Lookup · hit",
+        "description": "Lookup · hit",
+        "isAsync": false
+      }
+    ],
+    "sequences": [
+      {
+        "id": "miss-request",
+        "edgeId": "edge-miss-request",
+        "stepNumber": 1,
+        "isAsync": false,
+        "isRoundTrip": true
+      },
+      {
+        "id": "cache-miss",
+        "edgeId": "edge-cache-miss",
+        "stepNumber": 2,
+        "isAsync": false,
+        "isRoundTrip": true
+      },
+      {
+        "id": "database-read",
+        "edgeId": "edge-database-read",
+        "stepNumber": 3,
+        "isAsync": false,
+        "isRoundTrip": true
+      },
+      {
+        "id": "cache-fill",
+        "edgeId": "edge-cache-fill",
+        "stepNumber": 4,
+        "isAsync": false,
+        "isRoundTrip": false
+      },
+      {
+        "id": "hit-request",
+        "edgeId": "edge-hit-request",
+        "stepNumber": 5,
+        "isAsync": false,
+        "isRoundTrip": true
+      },
+      {
+        "id": "cache-hit",
+        "edgeId": "edge-cache-hit",
+        "stepNumber": 6,
+        "isAsync": false,
+        "isRoundTrip": true
+      }
+    ]
+  },
+  "visualData": {
+    "canvas": {
+      "defaultDisplayMode": "card",
+      "zoom": 1,
+      "pan": {
+        "x": 0,
+        "y": 0
+      },
+      "gridVisible": true
+    },
+    "layoutNodes": {
+      "client": {
+        "id": "client",
+        "x": 0,
+        "y": 200,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#5046e5",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "chrome",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          },
+          {
+            "id": "right:25",
+            "side": "right",
+            "offset": 25
+          },
+          {
+            "id": "right:75",
+            "side": "right",
+            "offset": 75
+          }
+        ]
+      },
+      "api": {
+        "id": "api",
+        "x": 310,
+        "y": 200,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#5046e5",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "go",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          },
+          {
+            "id": "left:25",
+            "side": "left",
+            "offset": 25
+          },
+          {
+            "id": "right:25",
+            "side": "right",
+            "offset": 25
+          },
+          {
+            "id": "right:75",
+            "side": "right",
+            "offset": 75
+          },
+          {
+            "id": "left:75",
+            "side": "left",
+            "offset": 75
+          }
+        ]
+      },
+      "cache": {
+        "id": "cache",
+        "x": 660,
+        "y": 25,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#00866b",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "redis",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "db": {
+        "id": "db",
+        "x": 660,
+        "y": 390,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#b96816",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "postgresql",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "cache-note": {
+        "id": "cache-note",
+        "x": 10,
+        "y": 5,
+        "width": 300,
+        "height": 125
+      }
+    },
+    "layoutEdges": {
+      "edge-miss-request": {
+        "id": "edge-miss-request",
+        "sourceHandle": "right:25",
+        "targetHandle": "left:25",
+        "color": "#5046e5",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot",
+        "labelPosition": 35
+      },
+      "edge-cache-miss": {
+        "id": "edge-cache-miss",
+        "sourceHandle": "right:25",
+        "targetHandle": "left:50",
+        "color": "#00866b",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot",
+        "labelPosition": 72
+      },
+      "edge-database-read": {
+        "id": "edge-database-read",
+        "sourceHandle": "right:75",
+        "targetHandle": "left:50",
+        "color": "#b96816",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot"
+      },
+      "edge-cache-fill": {
+        "id": "edge-cache-fill",
+        "sourceHandle": "top:50",
+        "targetHandle": "top:50",
+        "color": "#00866b",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot"
+      },
+      "edge-hit-request": {
+        "id": "edge-hit-request",
+        "sourceHandle": "right:75",
+        "targetHandle": "left:75",
+        "color": "#5046e5",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot",
+        "labelPosition": 45
+      },
+      "edge-cache-hit": {
+        "id": "edge-cache-hit",
+        "sourceHandle": "right:50",
+        "targetHandle": "bottom:50",
+        "color": "#00866b",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot",
+        "labelPosition": 25
+      }
+    },
+    "timelines": {
+      "miss-request": {
+        "sequenceId": "miss-request",
+        "duration": 1300,
+        "delay": 0,
+        "animationMode": "roundTrip"
+      },
+      "cache-miss": {
+        "sequenceId": "cache-miss",
+        "duration": 1300,
+        "delay": 0,
+        "animationMode": "roundTrip",
+        "internalProcess": {
+          "text": "No cached value",
+          "duration": 1800
+        }
+      },
+      "database-read": {
+        "sequenceId": "database-read",
+        "duration": 1300,
+        "delay": 0,
+        "animationMode": "roundTrip",
+        "internalProcess": {
+          "text": "Read product row",
+          "duration": 1800
+        }
+      },
+      "cache-fill": {
+        "sequenceId": "cache-fill",
+        "duration": 1300,
+        "delay": 0
+      },
+      "hit-request": {
+        "sequenceId": "hit-request",
+        "duration": 1300,
+        "delay": 0,
+        "animationMode": "roundTrip"
+      },
+      "cache-hit": {
+        "sequenceId": "cache-hit",
+        "duration": 1300,
+        "delay": 0,
+        "animationMode": "roundTrip",
+        "internalProcess": {
+          "text": "Cached product found",
+          "duration": 1800
+        }
+      }
+    },
+    "annotations": {
+      "cache-note": {
+        "id": "cache-note",
+        "header": "Two requests",
+        "body": "First: cache miss, read DB, fill cache.\nSecond: cache hit, no DB call.",
+        "style": {
+          "backgroundColor": "#ffffff",
+          "borderColor": "#00866b",
+          "textColor": "#334155",
+          "fontFamily": "Plus Jakarta Sans",
+          "fontSize": 13,
+          "borderRadius": 10,
+          "opacity": 1
+        },
+        "startTime": 0,
+        "endTime": 99999,
+        "alwaysVisible": true
+      }
+    }
+  }
+}

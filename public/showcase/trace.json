@@ -1,0 +1,365 @@
+{
+  "schemaVersion": 2,
+  "logicalData": {
+    "schemaVersion": 2,
+    "nodes": [
+      {
+        "id": "service-0",
+        "name": "API Gateway",
+        "type": "gateway"
+      },
+      {
+        "id": "service-1",
+        "name": "Inventory API",
+        "type": "server"
+      },
+      {
+        "id": "service-2",
+        "name": "Payment API",
+        "type": "server"
+      },
+      {
+        "id": "service-3",
+        "name": "Stock DB",
+        "type": "database"
+      }
+    ],
+    "edges": [
+      {
+        "id": "call-0",
+        "sourceId": "service-0",
+        "targetId": "service-1",
+        "isAsync": false,
+        "protocol": "Reserve inventory",
+        "description": "Reserve inventory",
+        "properties": {
+          "error": false,
+          "attempt": 1
+        }
+      },
+      {
+        "id": "call-1",
+        "sourceId": "service-0",
+        "targetId": "service-2",
+        "isAsync": false,
+        "protocol": "Authorize payment",
+        "description": "Authorize payment",
+        "properties": {
+          "error": false,
+          "attempt": 1
+        }
+      },
+      {
+        "id": "call-2",
+        "sourceId": "service-1",
+        "targetId": "service-3",
+        "isAsync": false,
+        "protocol": "SELECT",
+        "description": "SELECT",
+        "properties": {
+          "error": false,
+          "attempt": 1
+        }
+      }
+    ],
+    "sequences": [
+      {
+        "id": "trace-inventory",
+        "edgeId": "call-0",
+        "stepNumber": 1,
+        "isAsync": false,
+        "isRoundTrip": true
+      },
+      {
+        "id": "trace-payment",
+        "edgeId": "call-1",
+        "stepNumber": 1,
+        "isAsync": false,
+        "isRoundTrip": true
+      },
+      {
+        "id": "trace-db",
+        "edgeId": "call-2",
+        "stepNumber": 2,
+        "isAsync": false,
+        "isRoundTrip": true
+      }
+    ]
+  },
+  "visualData": {
+    "canvas": {
+      "zoom": 1,
+      "pan": {
+        "x": 0,
+        "y": 0
+      },
+      "gridVisible": true
+    },
+    "layoutNodes": {
+      "service-0": {
+        "id": "service-0",
+        "x": 0,
+        "y": 210,
+        "width": 150,
+        "height": 112,
+        "theme": "#5046e5",
+        "displayMode": "card",
+        "customStyles": {
+          "productIcon": "nginx",
+          "productIconColored": true,
+          "borderRadius": 12
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "service-1": {
+        "id": "service-1",
+        "x": 330,
+        "y": 25,
+        "width": 150,
+        "height": 112,
+        "theme": "#00866b",
+        "displayMode": "card",
+        "customStyles": {
+          "productIcon": "go",
+          "productIconColored": true,
+          "borderRadius": 12
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "service-2": {
+        "id": "service-2",
+        "x": 330,
+        "y": 430,
+        "width": 150,
+        "height": 112,
+        "theme": "#b96816",
+        "displayMode": "card",
+        "customStyles": {
+          "productIcon": "nodejs",
+          "productIconColored": true,
+          "borderRadius": 12
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "service-3": {
+        "id": "service-3",
+        "x": 680,
+        "y": 25,
+        "width": 150,
+        "height": 112,
+        "theme": "#00866b",
+        "displayMode": "card",
+        "customStyles": {
+          "productIcon": "postgresql",
+          "productIconColored": true,
+          "borderRadius": 12
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "trace-note": {
+        "id": "trace-note",
+        "x": 330,
+        "y": 220,
+        "width": 300,
+        "height": 125
+      },
+      "trace-scope": {
+        "id": "trace-scope",
+        "x": 640,
+        "y": 430,
+        "width": 300,
+        "height": 125
+      }
+    },
+    "layoutEdges": {
+      "call-0": {
+        "id": "call-0",
+        "sourceHandle": "right:50",
+        "targetHandle": "left:50",
+        "color": "#00866b",
+        "connectionType": "bezier",
+        "strokeWidth": 2,
+        "arrowEnd": "open",
+        "particleType": "dot"
+      },
+      "call-1": {
+        "id": "call-1",
+        "sourceHandle": "right:50",
+        "targetHandle": "left:50",
+        "color": "#b96816",
+        "connectionType": "bezier",
+        "strokeWidth": 2,
+        "arrowEnd": "open",
+        "particleType": "dot"
+      },
+      "call-2": {
+        "id": "call-2",
+        "sourceHandle": "right:50",
+        "targetHandle": "left:50",
+        "color": "#00866b",
+        "connectionType": "bezier",
+        "strokeWidth": 2,
+        "arrowEnd": "open",
+        "particleType": "dot"
+      }
+    },
+    "timelines": {
+      "trace-inventory": {
+        "sequenceId": "trace-inventory",
+        "absoluteDelay": true,
+        "measured": {
+          "traceEnd": 7000,
+          "start": 1000,
+          "duration": 2800
+        },
+        "delay": 1000,
+        "duration": 2800,
+        "animationMode": "roundTrip"
+      },
+      "trace-payment": {
+        "sequenceId": "trace-payment",
+        "absoluteDelay": true,
+        "measured": {
+          "traceEnd": 7000,
+          "start": 1000,
+          "duration": 6000
+        },
+        "delay": 1000,
+        "duration": 6000,
+        "animationMode": "roundTrip"
+      },
+      "trace-db": {
+        "sequenceId": "trace-db",
+        "absoluteDelay": true,
+        "measured": {
+          "traceEnd": 7000,
+          "start": 1400,
+          "duration": 1600
+        },
+        "delay": 1400,
+        "duration": 1600,
+        "animationMode": "roundTrip"
+      }
+    },
+    "annotations": {
+      "trace-note": {
+        "id": "trace-note",
+        "header": "Synthetic OpenTelemetry trace",
+        "body": "Imported from the downloadable OTLP JSON.\nOffsets and durations come from its spans.",
+        "style": {
+          "backgroundColor": "#ffffff",
+          "borderColor": "#5046e5",
+          "textColor": "#334155",
+          "fontFamily": "Plus Jakarta Sans",
+          "fontSize": 13,
+          "borderRadius": 10,
+          "opacity": 1
+        },
+        "startTime": 0,
+        "endTime": 99999,
+        "alwaysVisible": true
+      },
+      "trace-scope": {
+        "id": "trace-scope",
+        "header": "Timing, not a latency prediction",
+        "body": "Both calls start at 1 s; payment ends at 7 s.\nReturn-path animation is illustrative.",
+        "style": {
+          "backgroundColor": "#ffffff",
+          "borderColor": "#b96816",
+          "textColor": "#334155",
+          "fontFamily": "Plus Jakarta Sans",
+          "fontSize": 13,
+          "borderRadius": 10,
+          "opacity": 1
+        },
+        "startTime": 0,
+        "endTime": 99999,
+        "alwaysVisible": true
+      }
+    }
+  }
+}

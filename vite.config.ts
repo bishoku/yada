@@ -72,6 +72,7 @@ export default defineConfig(async ({ command }) => {
     // ── Build Optimization: Split heavy dependencies into separate chunks ───
     build: {
       rollupOptions: {
+        input: process.env.VITE_TARGET ? 'index.html' : { app: 'index.html', showcase: 'diagram.html' },
         output: {
           onlyExplicitManualChunks: true,
           manualChunks(id: string) {

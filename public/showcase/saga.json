@@ -1,0 +1,467 @@
+{
+  "schemaVersion": 2,
+  "logicalData": {
+    "schemaVersion": 2,
+    "nodes": [
+      {
+        "id": "client",
+        "name": "Shopper",
+        "type": "client"
+      },
+      {
+        "id": "saga",
+        "name": "Order saga",
+        "type": "server"
+      },
+      {
+        "id": "stock",
+        "name": "Inventory",
+        "type": "server"
+      },
+      {
+        "id": "payment",
+        "name": "Payments",
+        "type": "server"
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-place",
+        "sourceId": "client",
+        "targetId": "saga",
+        "protocol": "Place order",
+        "description": "Place order",
+        "isAsync": false
+      },
+      {
+        "id": "edge-reserve",
+        "sourceId": "saga",
+        "targetId": "stock",
+        "protocol": "Reserve stock",
+        "description": "Reserve stock",
+        "isAsync": false
+      },
+      {
+        "id": "edge-authorize",
+        "sourceId": "saga",
+        "targetId": "payment",
+        "protocol": "Authorize payment",
+        "description": "Authorize payment",
+        "isAsync": false
+      },
+      {
+        "id": "edge-declined",
+        "sourceId": "payment",
+        "targetId": "saga",
+        "protocol": "Payment declined",
+        "description": "Payment declined",
+        "isAsync": false
+      },
+      {
+        "id": "edge-release",
+        "sourceId": "saga",
+        "targetId": "stock",
+        "protocol": "Release stock",
+        "description": "Release stock",
+        "isAsync": false
+      },
+      {
+        "id": "edge-failed",
+        "sourceId": "saga",
+        "targetId": "client",
+        "protocol": "Order rejected",
+        "description": "Order rejected",
+        "isAsync": false
+      }
+    ],
+    "sequences": [
+      {
+        "id": "place",
+        "edgeId": "edge-place",
+        "stepNumber": 1,
+        "isAsync": false,
+        "isRoundTrip": false
+      },
+      {
+        "id": "reserve",
+        "edgeId": "edge-reserve",
+        "stepNumber": 2,
+        "isAsync": false,
+        "isRoundTrip": true
+      },
+      {
+        "id": "authorize",
+        "edgeId": "edge-authorize",
+        "stepNumber": 3,
+        "isAsync": false,
+        "isRoundTrip": false
+      },
+      {
+        "id": "declined",
+        "edgeId": "edge-declined",
+        "stepNumber": 4,
+        "isAsync": false,
+        "isRoundTrip": false
+      },
+      {
+        "id": "release",
+        "edgeId": "edge-release",
+        "stepNumber": 5,
+        "isAsync": false,
+        "isRoundTrip": true
+      },
+      {
+        "id": "failed",
+        "edgeId": "edge-failed",
+        "stepNumber": 6,
+        "isAsync": false,
+        "isRoundTrip": false
+      }
+    ]
+  },
+  "visualData": {
+    "canvas": {
+      "defaultDisplayMode": "card",
+      "zoom": 1,
+      "pan": {
+        "x": 0,
+        "y": 0
+      },
+      "gridVisible": true
+    },
+    "layoutNodes": {
+      "client": {
+        "id": "client",
+        "x": 0,
+        "y": 185,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#5046e5",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "chrome",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "saga": {
+        "id": "saga",
+        "x": 300,
+        "y": 185,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#5046e5",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "spring",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          },
+          {
+            "id": "right:25",
+            "side": "right",
+            "offset": 25
+          },
+          {
+            "id": "right:75",
+            "side": "right",
+            "offset": 75
+          },
+          {
+            "id": "right:90",
+            "side": "right",
+            "offset": 90
+          }
+        ]
+      },
+      "stock": {
+        "id": "stock",
+        "x": 640,
+        "y": 40,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#00866b",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "go",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "payment": {
+        "id": "payment",
+        "x": 640,
+        "y": 330,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#c43c56",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "nodejs",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          },
+          {
+            "id": "left:75",
+            "side": "left",
+            "offset": 75
+          }
+        ]
+      },
+      "note-failure": {
+        "id": "note-failure",
+        "x": 15,
+        "y": 5,
+        "width": 300,
+        "height": 125
+      },
+      "note-release": {
+        "id": "note-release",
+        "x": 295,
+        "y": 495,
+        "width": 300,
+        "height": 125
+      }
+    },
+    "layoutEdges": {
+      "edge-place": {
+        "id": "edge-place",
+        "sourceHandle": "right:50",
+        "targetHandle": "left:50",
+        "color": "#5046e5",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot"
+      },
+      "edge-reserve": {
+        "id": "edge-reserve",
+        "sourceHandle": "right:25",
+        "targetHandle": "left:50",
+        "color": "#00866b",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot"
+      },
+      "edge-authorize": {
+        "id": "edge-authorize",
+        "sourceHandle": "right:75",
+        "targetHandle": "left:50",
+        "color": "#c43c56",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot",
+        "labelPosition": 72
+      },
+      "edge-declined": {
+        "id": "edge-declined",
+        "sourceHandle": "left:75",
+        "targetHandle": "right:90",
+        "color": "#c43c56",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot",
+        "labelPosition": 70
+      },
+      "edge-release": {
+        "id": "edge-release",
+        "sourceHandle": "top:50",
+        "targetHandle": "top:50",
+        "color": "#b96816",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot"
+      },
+      "edge-failed": {
+        "id": "edge-failed",
+        "sourceHandle": "bottom:50",
+        "targetHandle": "bottom:50",
+        "color": "#c43c56",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot"
+      }
+    },
+    "timelines": {
+      "place": {
+        "sequenceId": "place",
+        "duration": 1300,
+        "delay": 0
+      },
+      "reserve": {
+        "sequenceId": "reserve",
+        "duration": 1300,
+        "delay": 0,
+        "animationMode": "roundTrip",
+        "internalProcess": {
+          "text": "Stock reserved",
+          "duration": 1800
+        }
+      },
+      "authorize": {
+        "sequenceId": "authorize",
+        "duration": 1300,
+        "delay": 3100
+      },
+      "declined": {
+        "sequenceId": "declined",
+        "duration": 1300,
+        "delay": 0
+      },
+      "release": {
+        "sequenceId": "release",
+        "duration": 1300,
+        "delay": 0,
+        "animationMode": "roundTrip",
+        "internalProcess": {
+          "text": "Reservation released",
+          "duration": 1800
+        }
+      },
+      "failed": {
+        "sequenceId": "failed",
+        "duration": 1300,
+        "delay": 3100
+      }
+    },
+    "annotations": {
+      "note-failure": {
+        "id": "note-failure",
+        "header": "Compensation",
+        "body": "Payment fails after stock is reserved.\nRelease stock before rejecting the order.",
+        "style": {
+          "backgroundColor": "#ffffff",
+          "borderColor": "#c43c56",
+          "textColor": "#334155",
+          "fontFamily": "Plus Jakarta Sans",
+          "fontSize": 13,
+          "borderRadius": 10,
+          "opacity": 1
+        },
+        "startTime": 0,
+        "endTime": 99999,
+        "alwaysVisible": true
+      },
+      "note-release": {
+        "id": "note-release",
+        "header": "Business action",
+        "body": "Release stock explicitly.\nNo distributed database rollback.",
+        "style": {
+          "backgroundColor": "#ffffff",
+          "borderColor": "#b96816",
+          "textColor": "#334155",
+          "fontFamily": "Plus Jakarta Sans",
+          "fontSize": 13,
+          "borderRadius": 10,
+          "opacity": 1
+        },
+        "startTime": 7000,
+        "endTime": 11400,
+        "alwaysVisible": false
+      }
+    }
+  }
+}

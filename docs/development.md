@@ -60,3 +60,25 @@ The welcome screen offers a blank diagram, two playable examples, import and nam
 ## Editing and startup measurements
 
 `npm run measure:editing` runs the isolated store CPU/retained-history benchmark with forced GC. `npm run build:startup-profile` and `npm run preview:startup-profile` enable the visible local startup probe. The probe is absent from normal production builds, and service-worker installation is disabled in the startup profile. Methodology, paired reports, limits and compact-control acceptance are in [the 2026-10-16 report](../performance/2026-10-16/editing-and-startup.md). These local measurements do not establish real-user Core Web Vitals or large-simulation performance.
+
+## Architecture showcase
+
+`/diagram.html` is a separate React entry built by Vite alongside the application. The public URL is unchanged. Host builds (Forge and Data Center) retain their single application entry. The gallery and localized descriptions live in `src/features/showcase/`; selecting an example updates `?example=checkout|saga|bff|cache|retry|outbox|trace&lang=en|tr`, including browser Back and Forward support.
+
+Gallery cards load static PNGs. Only the selected detail mounts `YadaPreview`; an iframe is created after the visitor chooses Play. Expanding moves the player into a native dialog, and selecting another example unmounts the previous player. Playback and editing use the current deployment, including its configured base path.
+
+The PNGs in `public/showcase/` contain the complete YADA diagram. The corresponding `.json` scene and `.dproj` download must match that embedded data. The seven examples cover checkout projection delay, SAGA inventory compensation, parallel BFF calls, cache-aside miss/hit, bounded retry and DLQ routing, a polling transactional outbox, and a synthetic OpenTelemetry trace. The trace is processed by the actual OTLP adapter, with its source downloadable as `trace-source.json`. The timing tests check actual scheduler output, including compensation completion before order rejection.
+
+To update the examples:
+
+1. Edit `scripts/build-showcase-projects.mjs` and run `node scripts/build-showcase-projects.mjs` to regenerate scene JSON and project archives. This does not regenerate the PNGs.
+2. Start the development server, then open `/scripts/showcase-assets.html`. Select each example and use **Export PNG** to render the actual YADA components with embedded data. Save the resulting PNG in `public/showcase/` with its matching example ID. The asset authoring page is not included in production builds.
+3. Inspect the complete diagrams for clipped labels, overlapping routes and annotations. Check both playback and the independent editor session.
+4. Run `npx vitest run src/features/showcase/showcase.test.js src/features/onboarding/checkout.test.js` and `VITE_BASE=/yada/ npm run build`. The tests reject stale PNG/project pairs and invalid handles.
+
+**Edit a copy** opens an isolated embedded editor. The parent accepts messages only from that frame and the current deployment's origin. **Download edited project** waits for the editor's save acknowledgement, then packages the returned diagram in a new `.dproj`; it never updates the published example or an existing workspace. The temporary editing session is discarded when its dialog closes. Export failures retain the editor and offer another attempt.
+
+The **Follow the flow** list uses per-example narrative mappings, rather than assuming a description row is the same as a message number. The read-only embed offers an opt-in same-origin playback feed to the current preview frame. Both sides validate the message source; each mount has a new subscription session so messages from replaced frames are ignored. The feed is throttled to approximately eight updates per second and does not send diagram contents. Narrative intervals use YADA's scheduler, including nested round-trip phases, so the two BFF call descriptions highlight together while the outer request waits. Returning to PNG clears highlights, and replay resets completion styles. Reduced-motion preferences disable decorative transitions.
+
+
+The gallery is a single horizontal rail at every breakpoint: three cards on desktop, two at intermediate widths, and one with a neighboring preview on mobile. Previous/next buttons, touch scrolling and Arrow/Home/End keyboard navigation move through it without selecting a new example. Selecting a card moves focus to the detail heading and scrolls the detail section into view. Playback controls sit above the diagram so they remain visible with project downloads after selection. Reduced-motion preferences use immediate scrolling. Language changes do not trigger the selection scroll.

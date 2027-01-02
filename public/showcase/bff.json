@@ -1,0 +1,364 @@
+{
+  "schemaVersion": 2,
+  "logicalData": {
+    "schemaVersion": 2,
+    "nodes": [
+      {
+        "id": "mobile",
+        "name": "Mobile app",
+        "type": "client"
+      },
+      {
+        "id": "bff",
+        "name": "Mobile BFF",
+        "type": "gateway"
+      },
+      {
+        "id": "profile",
+        "name": "Profile",
+        "type": "server"
+      },
+      {
+        "id": "catalog",
+        "name": "Catalog",
+        "type": "server"
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-request",
+        "sourceId": "mobile",
+        "targetId": "bff",
+        "protocol": "Get home feed",
+        "description": "Get home feed",
+        "isAsync": false
+      },
+      {
+        "id": "edge-profile-call",
+        "sourceId": "bff",
+        "targetId": "profile",
+        "protocol": "Fetch profile",
+        "description": "Fetch profile",
+        "isAsync": false
+      },
+      {
+        "id": "edge-catalog-call",
+        "sourceId": "bff",
+        "targetId": "catalog",
+        "protocol": "Fetch products",
+        "description": "Fetch products",
+        "isAsync": false
+      }
+    ],
+    "sequences": [
+      {
+        "id": "request",
+        "edgeId": "edge-request",
+        "stepNumber": 1,
+        "isAsync": false,
+        "isRoundTrip": true
+      },
+      {
+        "id": "profile-call",
+        "edgeId": "edge-profile-call",
+        "stepNumber": 2,
+        "isAsync": false,
+        "isRoundTrip": true
+      },
+      {
+        "id": "catalog-call",
+        "edgeId": "edge-catalog-call",
+        "stepNumber": 2,
+        "isAsync": false,
+        "isRoundTrip": true
+      }
+    ]
+  },
+  "visualData": {
+    "canvas": {
+      "defaultDisplayMode": "card",
+      "zoom": 1,
+      "pan": {
+        "x": 0,
+        "y": 0
+      },
+      "gridVisible": true
+    },
+    "layoutNodes": {
+      "mobile": {
+        "id": "mobile",
+        "x": 0,
+        "y": 190,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#5046e5",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "android",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "bff": {
+        "id": "bff",
+        "x": 310,
+        "y": 190,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#5046e5",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "graphql",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          },
+          {
+            "id": "right:25",
+            "side": "right",
+            "offset": 25
+          },
+          {
+            "id": "right:75",
+            "side": "right",
+            "offset": 75
+          }
+        ]
+      },
+      "profile": {
+        "id": "profile",
+        "x": 660,
+        "y": 20,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#00866b",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "go",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "catalog": {
+        "id": "catalog",
+        "x": 660,
+        "y": 360,
+        "width": 150,
+        "height": 112,
+        "displayMode": "card",
+        "theme": "#b96816",
+        "customStyles": {
+          "borderRadius": 12,
+          "productIcon": "nodejs",
+          "productIconColored": true
+        },
+        "handles": [
+          {
+            "id": "top:50",
+            "side": "top",
+            "offset": 50
+          },
+          {
+            "id": "right:50",
+            "side": "right",
+            "offset": 50
+          },
+          {
+            "id": "bottom:50",
+            "side": "bottom",
+            "offset": 50
+          },
+          {
+            "id": "left:50",
+            "side": "left",
+            "offset": 50
+          }
+        ]
+      },
+      "note-parallel": {
+        "id": "note-parallel",
+        "x": 10,
+        "y": 5,
+        "width": 300,
+        "height": 125
+      },
+      "note-boundary": {
+        "id": "note-boundary",
+        "x": 295,
+        "y": 515,
+        "width": 300,
+        "height": 125
+      }
+    },
+    "layoutEdges": {
+      "edge-request": {
+        "id": "edge-request",
+        "sourceHandle": "right:50",
+        "targetHandle": "left:50",
+        "color": "#5046e5",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot"
+      },
+      "edge-profile-call": {
+        "id": "edge-profile-call",
+        "sourceHandle": "right:25",
+        "targetHandle": "left:50",
+        "color": "#00866b",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot"
+      },
+      "edge-catalog-call": {
+        "id": "edge-catalog-call",
+        "sourceHandle": "right:75",
+        "targetHandle": "left:50",
+        "color": "#b96816",
+        "connectionType": "bezier",
+        "arrowEnd": "open",
+        "showArrow": true,
+        "strokeWidth": 2,
+        "lineStyle": "solid",
+        "particleType": "dot"
+      }
+    },
+    "timelines": {
+      "request": {
+        "sequenceId": "request",
+        "duration": 1300,
+        "delay": 0,
+        "animationMode": "roundTrip",
+        "internalProcess": {
+          "text": "Prepare downstream calls",
+          "duration": 1800
+        }
+      },
+      "profile-call": {
+        "sequenceId": "profile-call",
+        "duration": 1800,
+        "delay": 0,
+        "animationMode": "roundTrip",
+        "internalProcess": {
+          "text": "Profile response ready",
+          "duration": 1800
+        }
+      },
+      "catalog-call": {
+        "sequenceId": "catalog-call",
+        "duration": 2800,
+        "delay": 0,
+        "animationMode": "roundTrip",
+        "internalProcess": {
+          "text": "Product response ready",
+          "duration": 1800
+        }
+      }
+    },
+    "annotations": {
+      "note-parallel": {
+        "id": "note-parallel",
+        "header": "Two calls, one response",
+        "body": "Profile and catalog calls start together.\nThe BFF waits for both before returning.",
+        "style": {
+          "backgroundColor": "#ffffff",
+          "borderColor": "#5046e5",
+          "textColor": "#334155",
+          "fontFamily": "Plus Jakarta Sans",
+          "fontSize": 13,
+          "borderRadius": 10,
+          "opacity": 1
+        },
+        "startTime": 0,
+        "endTime": 99999,
+        "alwaysVisible": true
+      },
+      "note-boundary": {
+        "id": "note-boundary",
+        "header": "Example scope",
+        "body": "Both services succeed in this walkthrough.\nTimeouts and partial results are separate policies.",
+        "style": {
+          "backgroundColor": "#ffffff",
+          "borderColor": "#00866b",
+          "textColor": "#334155",
+          "fontFamily": "Plus Jakarta Sans",
+          "fontSize": 13,
+          "borderRadius": 10,
+          "opacity": 1
+        },
+        "startTime": 0,
+        "endTime": 99999,
+        "alwaysVisible": true
+      }
+    }
+  }
+}
